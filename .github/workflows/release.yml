@@ -10,12 +10,16 @@ on:
       - '.gitignore'
   workflow_dispatch:
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
 jobs:
   build:
-    name: Build & Publish APK Release
+    name: Build & Publish Release APK
     runs-on: ubuntu-latest
 
     steps:
@@ -24,6 +28,24 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Extract App Version from Gradle
+        id: version
+        run: |
+          VERSION_NAME=$(grep -E '^[[:space:]]*versionName[[:space:]]*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VERSION_CODE=$(grep -E '^[[:space:]]*versionCode[[:space:]]*=' app/build.gradle.kts | head -n1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
+          if [ -z "$VERSION_NAME" ] || [ -z "$VERSION_CODE" ]; then
+            echo "Error: Failed to extract versionName/versionCode from app/build.gradle.kts"
+            exit 1
+          fi
+          TAG_NAME="v${VERSION_NAME}"
+          APK_NAME="GhostLock-v${VERSION_NAME}.apk"
+          echo "Resolved GhostLock ${TAG_NAME} (versionCode=${VERSION_CODE})"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "release_name=GhostLock ${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -31,9 +53,9 @@ jobs:
           java-version: '17'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Grant Execute Permission for Gradle Wrapper
+      - name: Ensure Executable Gradle Wrapper
         run: |
           if [ ! -f gradlew ]; then
             gradle wrapper
@@ -41,81 +63,93 @@ jobs:
           chmod +x gradlew
 
       - name: Setup Android Keystores & Signing
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "Configuring keystores for automated signing..."
-          # 1. Restore or generate debug.keystore for debugConfig signing
+          RESOLVED_STORE_PASS="${STORE_PASSWORD:-ghostlock}"
+          RESOLVED_KEY_PASS="${KEY_PASSWORD:-ghostlock}"
+
+          # 1. Restore or generate debug.keystore (needed for Gradle debug signing validation & unit tests)
           if [ -f debug.keystore.base64 ]; then
-            echo "Restoring debug.keystore from debug.keystore.base64"
             base64 -d debug.keystore.base64 > debug.keystore
           elif [ ! -f debug.keystore ]; then
-            echo "Generating fallback debug.keystore"
-            keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+            keytool -genkey -v -keystore debug.keystore \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-          # 2. Configure release upload keystore
+          # 2. Restore custom release keystore from GitHub Secrets, base64 backup, or generate fallback
           if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
-            echo "Using custom release keystore from GitHub Secrets"
+            echo "Using release keystore from GitHub Secrets"
             echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > my-upload-key.jks
           elif [ -f my-upload-key.jks.base64 ]; then
-            echo "Restoring my-upload-key.jks from repository base64"
+            echo "Restoring release keystore from repository base64"
             base64 -d my-upload-key.jks.base64 > my-upload-key.jks
           elif [ ! -f my-upload-key.jks ]; then
-            echo "Generating release upload keystore"
-            keytool -genkeypair -v -keystore my-upload-key.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000 -storepass ghostlock -keypass ghostlock -dname "CN=GhostLock, OU=Security, O=OpenSource, L=Global, ST=Privacy, C=US"
+            echo "Generating fallback release keystore"
+            keytool -genkeypair -v -keystore my-upload-key.jks \
+              -alias upload -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass "$RESOLVED_STORE_PASS" -keypass "$RESOLVED_KEY_PASS" \
+              -dname "CN=GhostLock, OU=Security, O=OpenSource, L=Global, ST=Privacy, C=US"
           fi
-          ls -l debug.keystore my-upload-key.jks
 
       - name: Run Unit & Robolectric Tests
-        run: ./gradlew testDebugUnitTest --continue
+        run: ./gradlew :app:testDebugUnitTest
 
-      - name: Build Debug & Release APKs
+      - name: Build Signed Release APK
         env:
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'ghostlock' }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'ghostlock' }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           export STORE_PASSWORD="${STORE_PASSWORD:-ghostlock}"
           export KEY_PASSWORD="${KEY_PASSWORD:-ghostlock}"
-          ./gradlew assembleDebug assembleRelease
+          ./gradlew :app:assembleRelease
 
-      - name: Rename APK Artifacts for Distribution
+      - name: Verify APK Signature & Prepare Versioned Artifact
         run: |
+          APK_SOURCE="app/build/outputs/apk/release/app-release.apk"
+          APK_TARGET="release-artifacts/${{ steps.version.outputs.apk_name }}"
+          if [ ! -f "$APK_SOURCE" ]; then
+            echo "Error: Signed release APK not found at $APK_SOURCE"
+            exit 1
+          fi
+
           mkdir -p release-artifacts
-          if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            echo "Found signed release APK"
-            cp app/build/outputs/apk/release/app-release.apk release-artifacts/GhostLock-release.apk
-          elif [ -f app/build/outputs/apk/release/app-release-unsigned.apk ]; then
-            echo "Found unsigned release APK"
-            cp app/build/outputs/apk/release/app-release-unsigned.apk release-artifacts/GhostLock-release-unsigned.apk
+          cp "$APK_SOURCE" "$APK_TARGET"
+
+          # Verify APK v1/v2/v3 signature with Android SDK apksigner if available
+          APKSIGNER=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ]; then
+            echo "Verifying APK signature with $APKSIGNER..."
+            "$APKSIGNER" verify --print-certs "$APK_TARGET"
           fi
-          if [ -f app/build/outputs/apk/debug/app-debug.apk ]; then
-            echo "Found debug APK"
-            cp app/build/outputs/apk/debug/app-debug.apk release-artifacts/GhostLock-debug.apk
-          fi
+
+          # Generate SHA-256 checksum for download verification
+          (cd release-artifacts && sha256sum "${{ steps.version.outputs.apk_name }}" > "${{ steps.version.outputs.apk_name }}.sha256")
           ls -lh release-artifacts/
 
-      - name: Upload APKs to Artifacts
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: GhostLock-APKs
-          path: release-artifacts/*.apk
+          name: GhostLock-v${{ steps.version.outputs.version_name }}
+          path: |
+            release-artifacts/${{ steps.version.outputs.apk_name }}
+            release-artifacts/${{ steps.version.outputs.apk_name }}.sha256
           retention-days: 30
-
-      - name: Generate Release Tag & Name
-        id: vars
-        run: |
-          TAG_NAME="v1.0.$(date +'%Y%m%d')-${GITHUB_RUN_NUMBER}"
-          echo "tag_name=${TAG_NAME}" >> $GITHUB_OUTPUT
-          echo "release_name=GhostLock ${TAG_NAME}" >> $GITHUB_OUTPUT
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.vars.outputs.tag_name }}
-          name: ${{ steps.vars.outputs.release_name }}
+          tag_name: ${{ steps.version.outputs.tag_name }}
+          name: ${{ steps.version.outputs.release_name }}
           draft: false
           prerelease: false
+          make_latest: true
           generate_release_notes: true
           files: |
-            release-artifacts/*.apk
+            release-artifacts/${{ steps.version.outputs.apk_name }}
+            release-artifacts/${{ steps.version.outputs.apk_name }}.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

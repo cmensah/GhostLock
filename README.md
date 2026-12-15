@@ -1,25 +1,27 @@
 <div align="center">
 
 # 👻 GhostLock
-### Stealth OLED Black Screen Lock & Anti-Tamper Security for Android
+### Stealth OLED Blackout, Decoy Screens & Hardware-Encrypted Anti-Tamper Lock for Android
 
+[![Version](https://img.shields.io/badge/Version-1.1.0-00E5FF.svg)](#whats-new-in-v11)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024%2B)-green.svg)](https://android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0-purple.svg)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack%20Compose%20M3-4285F4.svg)](https://developer.android.com/jetpack/compose)
-[![Privacy](https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Zero%20Telemetry-success.svg)](#privacy--threat-model)
+[![Privacy](https://img.shields.io/badge/Privacy-Zero%20Telemetry%20%7C%20AES--256--GCM-success.svg)](#privacy--threat-model)
+[![Languages](https://img.shields.io/badge/Languages-EN%20%7C%20FR%20%7C%20ES%20%7C%20DE%20%7C%20PT-informational.svg)](#multi-language-support)
 [![GitHub Actions CI](https://img.shields.io/badge/GitHub%20Actions-Automated%20APK%20Release-orange.svg)](.github/workflows/release.yml)
 
 <p align="center">
-  <b>GhostLock disguises your active Android device as a completely powered-down, unresponsive phone.</b><br>
-  No backlight bleed, no system volume toasts, no lockscreen notifications—unlocked exclusively via invisible gestures, rhythmic taps, or spatial quadrant patterns.
+  <b>GhostLock disguises your active Android device as a powered-off phone, an OS update in progress, or a dim minimalist AOD.</b><br>
+  No backlight bleed, no volume sliders, no lockscreen notifications—protected by hardware-backed encryption, accelerometer tamper sensing, and invisible unlock gestures.
 </p>
 
+[What's New in v1.1](#-whats-new-in-v11) •
 [Key Features](#-key-features) •
-[Real-World Use Cases](#-real-world-use-cases) •
 [How It Works](#-how-it-works) •
+[GitHub Update Alerts](#-in-app-github-release-updates) •
 [Download APK](#-download--installation) •
-[Building from Source](#-building-from-source) •
 [Privacy Model](#-privacy--threat-model) •
 [License](#-license)
 
@@ -29,115 +31,159 @@
 
 ## 🌟 Why GhostLock?
 
-Standard lock screens **announce your phone is on**: they glow, show notification clocks, display biometric icons, and reveal volume sliders when buttons are accidentally pressed. 
+Standard lock screens **announce your phone is on**: they glow, display notification previews, show biometric icons, and reveal system volume sliders when physical buttons are pressed.
 
-**GhostLock eliminates every visual and acoustic trace of device activity:**
-- **Zero Backlight Bleed (True OLED `#000000`)**: Individual OLED pixels turn completely off, rendering the screen optically identical to a phone with a dead battery.
-- **Physical Hardware Button Suppression**: Intercepts `Volume Up`, `Volume Down`, `Mute`, and `Back` buttons at the window layer—preventing volume sliders or audio interruptions from exposing you.
-- **Deceptive 🪫 Dead Battery Reaction**: When unauthorized bystanders mash physical buttons or attempt invalid gestures, GhostLock briefly flashes a realistic **0% Depleted Battery indicator** before returning to pitch black, convincing them the phone is completely out of power.
-- **Invisible Biometric-Free Unlocking**: Unlock using continuous unistroke symbols, secret rhythmic tap counts, or invisible 4-quadrant screen patterns known only to you.
-- **Zero Cloud / 100% Offline**: No network permissions, no account requirements, zero analytics, zero keystroke logging.
+**GhostLock eliminates visual, acoustic, and physical traces of device activity:**
+- **Zero Backlight Bleed & Realistic Decoys**: Choose between pure **OLED `#000000` blackout**, a convincing **Android System Update** screen, or a dim **Minimalist Always-On Display (AOD)** with burn-in pixel shifting.
+- **Physical Hardware Button Suppression**: Intercepts `Volume Up`, `Volume Down`, `Mute`, and `Back` buttons at the window layer so accidental presses never reveal system overlays.
+- **Accelerometer Motion Defense**: Monitors real hardware linear acceleration / accelerometer sensors while locked to detect unauthorized pickup or movement, logging tamper events and triggering the deceptive reaction.
+- **Deceptive 🪫 0% Battery Reaction**: When unauthorized bystanders press physical buttons, pick up the device, or enter wrong gestures, GhostLock briefly flashes a realistic **0% Depleted Battery indicator** before returning to stealth mode.
+- **Invisible Unlocking**: Unlock silently using continuous unistroke symbols, rhythmic tap counts, or an invisible 4-quadrant touch pattern—with zero on-screen stroke feedback.
+- **Hardware-Backed Local Vault**: All secrets and audit logs are encrypted on-device with **Android Keystore (`AES-256-GCM`)**, emergency PINs are hashed with salted **`PBKDF2-HMAC-SHA256`**, and zero telemetry is ever collected.
+
+---
+
+## ✨ What's New in v1.1
+
+- **Hardware-Encrypted Vault & Anti-Brute-Force PIN**: Upgraded local storage to `AndroidKeyStore` AES-256-GCM, migrated emergency PINs to salted `PBKDF2-HMAC-SHA256` (zero plaintext storage), added progressive lockout timers (`5s → 15s → 30s → 60s`), and disabled cloud auto-backups (`android:allowBackup="false"`).
+- **Guided First-Launch Onboarding**: A 3-step setup wizard introduces GhostLock, lets you pick/train your invisible unlock method, and requires replacing the legacy default PIN (`1234`) with a personal 4–8 digit code.
+- **Liquid-Fill Launch Animation**: A brief ~1.3s cold-start splash where the GhostLock shield smoothly fills with dual animated cyan fluid waves (automatically bypassed when quick-arming from the Quick Settings Tile).
+- **New Stealth Decoy Modes**: Added **System Update** and **Minimalist AOD** overlays alongside **Pitch-Black OLED**, all safely previewable from the Practice & Settings screens.
+- **Accelerometer Pickup & Motion Defense**: Real hardware sensor monitoring with configurable Low / Medium / High sensitivity, a 3-second settle grace period, and cooldown throttling.
+- **Quick Settings Tile & Discreet Launcher Icons**: Arm stealth mode in 1 tap from the Android Quick Settings shade, and camouflage GhostLock's launcher icon and name as **Calculator**, **Notes**, or **Clock**.
+- **Opt-In GitHub Release Update Checker**: Check your configured GitHub repository (`owner/repo`) for newer releases, receive an in-app banner and clickable Android notification, and open the verified GitHub Release page directly in one tap.
+- **Complete 5-Language Localization & Adaptive M3 UI**: Full translation across English, French, Spanish, German, and Portuguese (including dialogs, sandbox feedback, and audit logs), bundled custom typography (`Space Grotesk`, `Plus Jakarta Sans`, `JetBrains Mono`), and an adaptive `NavigationRail` on tablets and foldables (`>= 600dp`).
 
 ---
 
 ## 🛡️ Key Features
 
-| Capability | Technical Mechanism | Stealth Advantage |
+| Capability | Technical Mechanism | Stealth & Security Advantage |
 | :--- | :--- | :--- |
-| **OLED Pure Black** | `#000000` Compose canvas + minimum brightness override | Zero illumination; screen looks 100% powered off. |
-| **Hardware Key Lock** | Native `onKeyDown` / `onKeyUp` override | Pressing volume keys produces no sound or screen overlay. |
-| **Home Button Lockdown** | Android Lock Task Mode (`startLockTask()`) | OS-level screen pinning prevents exiting to home launcher. |
-| **Lifecycle Anti-Home** | Intercepts `onUserLeaveHint()` & `onWindowFocusChanged()` | Instantly recaptures foreground if home gesture is attempted. |
-| **Deceptive Shutdown** | High-fidelity Android power-off simulation | Authentically fakes a low-battery shutdown over 2.5 seconds. |
-| **🪫 0% Tamper Flash** | Depleted 1-cell battery warning animation | Convinces snoops the battery is dead and stops further tampering. |
-| **Continuous Symbol** | Resampling + centroid normalization distance & angle vectors | Draw unistroke letters, shapes, or sigils anywhere on screen. |
-| **Rhythmic Tap Cadence** | Timestamp-based consecutive tap accumulator | Unlock by tapping a secret number of times (2–10 taps). |
-| **Quadrant Pattern** | 4-zone spatial touch matrix ($Q1 \to Q2 \to Q4 \to Q3$) | Invisible coordinate order check with prefix validation. |
-| **Emergency Fail-Safe** | 3-second sustained hold in secret corner | Reveals master recovery PIN keypad if you forget your code. |
+| **Pitch-Black OLED** | `#000000` Compose canvas + minimum brightness override | Zero illumination; screen looks 100% powered off. |
+| **System Update Decoy** | Simulated dark Android OS update progress screen | Discourages snoops from touching or restarting the device. |
+| **Minimalist AOD Decoy** | Dim OLED clock, date & battery with subtle pixel shift | Blends naturally as an idle Always-On Display while protecting OLED screens. |
+| **Accelerometer Guard** | `SensorManager` (`TYPE_LINEAR_ACCELERATION` / fallback) | Detects physical pickup/movement after a 3s settle period (Low / Medium / High). |
+| **Hardware Key Lock** | Native `onKeyDown` / `onKeyUp` interception | Pressing volume or back keys produces no sound or UI overlay. |
+| **Home Button Lockdown** | Android Lock Task Mode (`startLockTask()`) | OS-level screen pinning freezes Home, Recents, and status bar. |
+| **Lifecycle Anti-Home** | `onUserLeaveHint()` & `onWindowFocusChanged()` recapture | Immediately reclaims foreground focus if an exit gesture is attempted. |
+| **Deceptive Shutdown** | Simulated Android low-battery power-off animation | Authentically fakes a 1% battery shutdown before engaging the decoy. |
+| **🪫 0% Tamper Flash** | Depleted battery warning overlay (1.8s) | Convinces snoops the battery is dead on invalid input, button press, or pickup. |
+| **Continuous Symbol** | Resampling + centroid normalization & angle-vector scoring | Draw a secret unistroke shape anywhere on the dark screen. |
+| **Rhythmic Tap Cadence** | Timestamp-windowed consecutive tap accumulator | Unlock by tapping a secret number of times (2–10 taps). |
+| **Quadrant Pattern** | 4-zone spatial matrix ($Q1 \to Q2 \to Q4 \to Q3$) | Invisible quadrant sequence with real-time prefix validation. |
+| **Encrypted Vault & PIN** | `AndroidKeyStore` AES-256-GCM + `PBKDF2-HMAC-SHA256` | Protects secrets & audit logs at rest; progressive PIN lockout prevents brute-force. |
+| **Emergency Fail-Safe** | 3-second sustained hold in your chosen secret corner | Summons the encrypted master PIN keypad if you forget your gesture. |
+| **Quick Settings Tile** | `GhostLockTileService` (`TileService`) | Instant 1-tap stealth arming directly from Android Quick Settings. |
+| **Discreet App Icon** | Dynamic `activity-alias` switching | Disguise GhostLock in your launcher as *Calculator*, *Notes*, or *Clock*. |
+| **GitHub Update Alerts** | Read-only HTTPS GET to GitHub Releases API | Optional notification & banner that opens the verified GitHub release page on tap. |
 
 ---
 
 ## 📱 Real-World Use Cases
 
 ### 1. 🚆 Commuting & Public Transit
-Keep long downloads, navigation, audio feeds, or hotspot sharing active while resting your phone face-up on a train or bus seat. Curious onlookers will assume your phone is powered off.
+Keep downloads, navigation, audio feeds, or hotspot tethering running while resting your phone on a seat or table. Onlookers see only a powered-off phone or an idle update screen.
 
-### 2. 👥 High-Density Anti-Shoulder-Surfing
-In crowded cafes, elevators, airplanes, or libraries, bystanders frequently glance at lock screens to see PINs, pattern lines, or private notifications. GhostLock reveals no keypad or stroke visualizers.
+### 2. 👥 Anti-Shoulder-Surfing in Crowded Spaces
+In cafes, flights, elevators, or libraries, bystanders often watch lock screens for PINs or patterns. GhostLock reveals no keypad, no pattern dots, and no stroke trails.
 
-### 3. 🚨 Defense Against Grab-and-Snoop
-If an acquaintance, sibling, or stranger grabs your phone and mashes the power or volume buttons to check notifications, GhostLock displays the **🪫 0% Depleted Battery** warning, convincing them that pressing buttons is useless.
+### 3. 🚨 Grab-and-Snoop Defense
+If someone picks up your phone or mashes the volume buttons to inspect notifications, the accelerometer guard and hardware key interceptor log the tamper attempt and flash the **🪫 0% Battery** decoy.
 
-### 4. 💼 Executive Meetings & Quiet Classrooms
-Keep the device on your desk without attracting attention from colleagues, managers, or professors. No accidental ambient display activations or glowing notification bursts.
+### 4. 💼 Meetings, Classrooms & Discreet Presence
+Camouflage the launcher icon as *Calculator* or *Notes*, arm stealth mode from Quick Settings in a single tap, and keep your device silent and dark without ambient notification flashes.
 
 ### 5. 🧘 Tamper-Resistant Digital Detox
-Place yourself into uninterrupted focus mode. Because the phone looks dead and resists effortless casual checking, you break the unconscious habit of checking notifications.
+Engage stealth mode with an arming delay or System Update decoy to remove visual distractions and break compulsive phone checking.
 
 ---
 
 ## ⚙️ How It Works
 
 ```
-                               ┌────────────────────────────────┐
-                               │  User Initiates Stealth Lock   │
-                               └───────────────┬────────────────┘
-                                               │
-                                               ▼
-                              ┌──────────────────────────────────┐
-                              │  Optional: Simulated Shutdown    │
-                              │  • "Shutting down... Battery 1%" │
-                              └────────────────┬─────────────────┘
-                                               │
-                                               ▼
-                              ┌──────────────────────────────────┐
-                              │  LockScreenOverlay (OLED #000)   │
-                              │  • Full Immersive Sticky Mode    │
-                              │  • Screen Brightness to Minimum  │
-                              │  • Lock Task Mode (Screen Pin)   │
-                              └────────────────┬─────────────────┘
-                                               │
-                 ┌─────────────────────────────┼─────────────────────────────┐
-                 │ (Tamper / Invalid Input)    │ (Valid Secret Unlock)       │ (Emergency Recovery)
-                 ▼                             ▼                             ▼
-   ┌───────────────────────────┐ ┌───────────────────────────┐ ┌───────────────────────────┐
-   │  🪫 0% Dead Battery Flash │ │     Haptic Confirmation   │ │   3s Corner Long-Press    │
-   │  • Displays for 1.8s      │ │  • Subtle silent vibration│ │  • Master PIN Keypad      │
-   │  • Fades back to black    │ │  • Screen restored        │ │  • Emergency lockout exit │
-   └───────────────────────────┘ └───────────────────────────┘ └───────────────────────────┘
+                        ┌──────────────────────────────────────────────┐
+                        │  Launch App (Liquid Splash) or QS Tile (1-Tap)│
+                        └───────────────────────┬──────────────────────┘
+                                                │
+                                                ▼
+                               ┌──────────────────────────────────┐
+                               │  Optional: Simulated Shutdown    │
+                               │  • "Shutting down... Battery 1%" │
+                               └────────────────┬─────────────────┘
+                                                │
+                                                ▼
+                         ┌──────────────────────────────────────────────┐
+                         │   LockScreenOverlay (Active Stealth Decoy)   │
+                         │  • Pitch-Black OLED / System Update / AOD    │
+                         │  • Sticky Immersive Mode & 0% OLED Dimming   │
+                         │  • Lock Task Mode + Accelerometer Guard      │
+                         └──────────────────────┬───────────────────────┘
+                                                │
+                  ┌─────────────────────────────┼─────────────────────────────┐
+                  │ (Tamper / Motion / Wrong)   │ (Valid Secret Unlock)       │ (Emergency Recovery)
+                  ▼                             ▼                             ▼
+    ┌───────────────────────────┐ ┌───────────────────────────┐ ┌───────────────────────────┐
+    │  🪫 0% Dead Battery Flash │ │     Haptic Confirmation   │ │   3s Corner Long-Press    │
+    │  • Displays for 1.8s      │ │  • Subtle silent buzz     │ │  • Master PIN Keypad      │
+    │  • Encrypted audit log    │ │  • Dashboard restored     │ │  • PBKDF2 + Lockout Guard │
+    └───────────────────────────┘ └───────────────────────────┘ └───────────────────────────┘
 ```
+
+---
+
+## 🔔 In-App GitHub Release Updates
+
+GhostLock includes an optional, privacy-preserving release notifier:
+1. Open **Settings & Safety → GitHub Release Updates**.
+2. Enter your repository slug in `owner/repo` format (for example `username/GhostLock`) and tap **Save**.
+3. Enable **Notify When New Release Is Available** (on Android 13+, grant notification permission when prompted) or tap **Check Now** manually.
+4. When a newer tag is detected compared to your installed version (`BuildConfig.VERSION_NAME`), GhostLock shows an in-app banner and a system notification—tapping either opens the verified `https://github.com/...` release page in your browser so you can inspect and download the APK.
+
+---
+
+## 🌍 Multi-Language Support
+
+GhostLock automatically adapts to your Android system language and also supports instant in-app switching under **Settings & Safety → App Language** (and during onboarding):
+- **System Default** (follows Android language settings)
+- **English** (`en`)
+- **Français** (`fr`)
+- **Español** (`es`)
+- **Deutsch** (`de`)
+- **Português** (`pt`)
+
+All screens, trainer dialogs, practice feedback messages, decoy overlays, and structured security audit logs update live without restarting the app.
 
 ---
 
 ## 📥 Download & Installation
 
 ### Option 1: GitHub Releases (Pre-built APK)
-Every push to the `main` branch automatically generates tested, ready-to-install Android APKs via GitHub Actions:
-1. Navigate to the **[Releases](https://github.com/your-username/GhostLock/releases)** tab in this repository.
-2. Download the latest `GhostLock-release.apk` (or `GhostLock-debug.apk`).
-3. On your Android device, open the downloaded file and select **Install** (ensure *Install from unknown sources* is enabled for your browser/file manager).
+Every push to `main` automatically runs the Robolectric test suite, reads `versionName` directly from `app/build.gradle.kts`, verifies the APK signature, and publishes a clean versioned release via GitHub Actions:
+1. Open the **[Releases](https://github.com/your-username/GhostLock/releases)** page in your repository.
+2. Download the latest `GhostLock-v<version>.apk` (e.g. `GhostLock-v1.1.0.apk`) and optionally verify its `.sha256` checksum.
+3. On your Android device, tap the downloaded APK and choose **Install**.
 
 ### Option 2: Build from Source
-Clone the repository and build locally using Gradle:
+Clone the repository and build locally with Gradle:
 
 ```bash
 # Clone the repository
 git clone https://github.com/your-username/GhostLock.git
 cd GhostLock
 
-# Build debug APK
-./gradlew assembleDebug
+# Run JVM & Robolectric unit tests
+./gradlew :app:testDebugUnitTest
 
 # Build signed release APK
-./gradlew assembleRelease
+./gradlew :app:assembleRelease
 
-# Output APK locations:
-# app/build/outputs/apk/debug/app-debug.apk
+# Output APK location:
 # app/build/outputs/apk/release/app-release.apk
 ```
 
 ### GitHub Actions CI/CD Signing
-The workflow at `.github/workflows/release.yml` automatically builds and signs both debug and release APKs out of the box. If you wish to sign release APKs with your own custom keystore, add the following GitHub Actions Secrets in your repository settings:
+The workflow at `.github/workflows/release.yml` automatically extracts the exact `versionName` and `versionCode` from `app/build.gradle.kts`, runs unit tests, signs and verifies only `GhostLock-v<version>.apk` (plus its `.sha256` file), and publishes the matching `v<version>` GitHub Release. To sign release APKs with your own upload keystore, configure these GitHub Actions Secrets in your repository settings:
 - `RELEASE_KEYSTORE_BASE64`: Base64-encoded `.jks` file (`base64 -w 0 your-key.jks`)
 - `STORE_PASSWORD`: Keystore store password
 - `KEY_PASSWORD`: Key alias password
@@ -146,35 +192,35 @@ The workflow at `.github/workflows/release.yml` automatically builds and signs b
 
 ## 🔒 Privacy & Threat Model
 
-GhostLock is designed with zero-trust privacy:
-- **Hardware-Backed Encryption**: Secret gestures, unlock configurations, and audit logs are encrypted at rest via Android Keystore (`AES-256-GCM`). Emergency PINs are salted and hashed with `PBKDF2-HMAC-SHA256` (never stored in plaintext) and protected by progressive anti-brute-force lockouts.
-- **No Cloud Backups (`allowBackup="false"`)**: Sensitive local state is explicitly excluded from Android auto-backup.
-- **Opt-In Read-Only GitHub Update Checks**: Internet permission is used solely when you configure your GitHub repository and request a read-only check against `api.github.com/repos/<owner>/<repo>/releases/latest` to notify you of newer releases. Zero analytics, zero telemetry, zero ads, and zero tracking.
+GhostLock is built with a strict privacy-first posture:
+- **Hardware-Backed Encryption**: Secret gestures, unlock configurations, and security audit logs are encrypted at rest using Android Keystore (`AES-256-GCM`). Emergency PINs are salted and hashed with `PBKDF2-HMAC-SHA256` (never stored in plaintext) and protected by progressive anti-brute-force lockouts.
+- **No Cloud Backups (`allowBackup="false"`)**: Private local data is explicitly excluded from Android cloud auto-backup.
+- **Opt-In Read-Only GitHub Checks**: `android.permission.INTERNET` is used exclusively when you configure a GitHub repository (`owner/repo`) and check `https://api.github.com/repos/<owner>/<repo>/releases/latest`. Repository slugs are strictly regex-validated, release URLs are pinned to `https://github.com/`, and zero analytics, ads, crash reporters, or tracking headers are sent.
 
 ---
 
 ## 🛠️ Tech Stack & Architecture
 
 - **Language**: Kotlin 2.0
-- **UI Toolkit**: Jetpack Compose with Material Design 3 + Adaptive `NavigationRail`
-- **Architecture**: Model-View-ViewModel (MVVM) + Unidirectional Data Flow (`StateFlow`)
-- **System Integration**:
-  - `AndroidKeyStore` AES-256-GCM & PBKDF2-HMAC-SHA256 cryptographic vault
+- **UI Toolkit**: Jetpack Compose with Material Design 3, bundled Google Fonts (`Space Grotesk`, `Plus Jakarta Sans`, `JetBrains Mono`), and adaptive `NavigationRail` for large screens (`>= 600dp`)
+- **Architecture**: MVVM + Unidirectional Data Flow (`StateFlow` & `collectAsStateWithLifecycle`)
+- **Android Platform Integrations**:
+  - `AndroidKeyStore` (`AES/GCM/NoPadding`) & `PBKDF2WithHmacSHA256` cryptographic vault
   - `WindowInsetsControllerCompat` (Sticky immersive system bars)
-  - `Activity.startLockTask()` (Native Android screen pinning)
+  - `Activity.startLockTask()` (OS-level App Pinning) & lifecycle anti-home recapture
   - `SensorManager` (`TYPE_LINEAR_ACCELERATION` / `TYPE_ACCELEROMETER` tamper defense)
-  - `TileService` (Quick Settings 1-tap stealth arming) & discreet `activity-alias` launcher camouflage
-- **Testing**: Robolectric JVM unit tests verifying cryptography, gesture matching, motion thresholds, update comparison, localization, and repository persistence.
+  - `TileService` (Quick Settings 1-tap arming) & `PackageManager` `activity-alias` launcher camouflage
+- **Testing**: Robolectric JVM unit test suite covering AES-GCM encryption, PBKDF2 PIN verification, progressive lockout timing, gesture matching, motion thresholds, SemVer release comparison, URL validation, encrypted repository persistence, and localization.
 
 ---
 
 ## 🤝 Contributing
 
 Contributions, bug reports, and feature suggestions are welcome!
-1. Fork the Project.
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`).
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`).
-4. Push to the Branch (`git push origin feature/AmazingFeature`).
+1. Fork the repository.
+2. Create your feature branch (`git checkout -b feature/AmazingFeature`).
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`).
+4. Push to the branch (`git push origin feature/AmazingFeature`).
 5. Open a Pull Request.
 
 Please review [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before submitting.
