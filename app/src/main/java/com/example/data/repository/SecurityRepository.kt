@@ -107,7 +107,6 @@ class SecurityRepository(
     val onboardingCompleted = prefs.getBoolean("onboarding_completed", false)
     val selectedLanguage = prefs.getString("selected_language_tag", "") ?: ""
     val enableUpdateCheck = prefs.getBoolean("enable_update_check", true)
-    val githubRepoSlug = prefs.getString("github_repo_slug", "") ?: ""
     val dismissedReleaseTag = prefs.getString("dismissed_release_tag", "") ?: ""
     val lastUpdateCheckMs = prefs.getLong("last_update_check_ms", 0L)
 
@@ -133,7 +132,6 @@ class SecurityRepository(
       onboardingCompleted = onboardingCompleted,
       selectedLanguageTag = selectedLanguage,
       enableUpdateCheck = enableUpdateCheck,
-      githubRepoSlug = githubRepoSlug,
       dismissedReleaseTag = dismissedReleaseTag,
       lastUpdateCheckMs = lastUpdateCheckMs
     )
@@ -163,7 +161,7 @@ class SecurityRepository(
       putBoolean("onboarding_completed", config.onboardingCompleted)
       putString("selected_language_tag", config.selectedLanguageTag)
       putBoolean("enable_update_check", config.enableUpdateCheck)
-      putString("github_repo_slug", config.githubRepoSlug)
+      remove("github_repo_slug")
       putString("dismissed_release_tag", config.dismissedReleaseTag)
       putLong("last_update_check_ms", config.lastUpdateCheckMs)
       putString("quadrant_combo", encryptedCombo)

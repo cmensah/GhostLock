@@ -10,25 +10,27 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Privacy-first, read-only GitHub Releases update checker.
- * Sends zero tracking headers or user telemetry — only reads public GitHub release metadata.
+ * Privacy-first, read-only GitHub Releases update checker pinned exclusively
+ * to the official GhostLock repository (cmensah/GhostLock).
+ * Sends zero tracking headers or user telemetry — only reads public release metadata.
  */
 object GitHubUpdateChecker {
-  private val REPO_SLUG_REGEX = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+  const val OFFICIAL_REPO_SLUG = "cmensah/GhostLock"
+  const val OFFICIAL_RELEASES_URL = "https://github.com/$OFFICIAL_REPO_SLUG/releases"
+  private const val OFFICIAL_REPO_URL_PREFIX = "https://github.com/$OFFICIAL_REPO_SLUG/"
+  private const val OFFICIAL_LATEST_RELEASE_API = "https://api.github.com/repos/$OFFICIAL_REPO_SLUG/releases/latest"
 
-  fun isValidRepoSlug(slug: String): Boolean {
-    val trimmed = slug.trim()
-    return REPO_SLUG_REGEX.matches(trimmed)
-  }
-
+  /**
+   * Ensures any opened release URL belongs strictly to the official cmensah/GhostLock repository over HTTPS.
+   */
   fun isSafeGitHubReleaseUrl(url: String): Boolean {
     val trimmed = url.trim()
-    return trimmed.startsWith("https://github.com/") && !trimmed.contains(" ")
+    return trimmed.startsWith(OFFICIAL_REPO_URL_PREFIX) && !trimmed.contains(" ")
   }
 
   /**
    * Compares numeric version tokens between installed version (e.g. "1.1.0") and remote tag
-   * (e.g. "v1.2.0", "v1.1.20261215-5", "1.1.1").
+   * (e.g. "v1.2.0", "v1.1.1").
    */
   fun isRemoteVersionNewer(currentVersion: String, remoteTag: String): Boolean {
     val currentParts = extractNumericParts(currentVersion)
@@ -53,14 +55,9 @@ object GitHubUpdateChecker {
       .toList()
   }
 
-  suspend fun fetchLatestRelease(repoSlug: String): Result<ReleaseUpdateInfo> = withContext(Dispatchers.IO) {
-    val trimmed = repoSlug.trim()
-    if (!isValidRepoSlug(trimmed)) {
-      return@withContext Result.failure(IllegalArgumentException("Invalid GitHub repository format"))
-    }
-
+  suspend fun fetchLatestRelease(): Result<ReleaseUpdateInfo> = withContext(Dispatchers.IO) {
     runCatching {
-      val endpoint = URL("https://api.github.com/repos/$trimmed/releases/latest")
+      val endpoint = URL(OFFICIAL_LATEST_RELEASE_API)
       val connection = (endpoint.openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 6_000
@@ -82,7 +79,7 @@ object GitHubUpdateChecker {
         val publishedAt = json.optString("published_at", "").trim()
 
         if (tagName.isEmpty() || !isSafeGitHubReleaseUrl(htmlUrl)) {
-          throw IllegalStateException("Invalid release payload from GitHub")
+          throw IllegalStateException("Invalid release payload from official GitHub repository")
         }
 
         ReleaseUpdateInfo(

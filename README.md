@@ -134,11 +134,10 @@ Engage stealth mode with an arming delay or System Update decoy to remove visual
 
 ## 🔔 In-App GitHub Release Updates
 
-GhostLock includes an optional, privacy-preserving release notifier:
+GhostLock includes an optional, privacy-preserving release notifier pinned exclusively to the official **[cmensah/GhostLock](https://github.com/cmensah/GhostLock/releases)** repository:
 1. Open **Settings & Safety → GitHub Release Updates**.
-2. Enter your repository slug in `owner/repo` format (for example `username/GhostLock`) and tap **Save**.
-3. Enable **Notify When New Release Is Available** (on Android 13+, grant notification permission when prompted) or tap **Check Now** manually.
-4. When a newer tag is detected compared to your installed version (`BuildConfig.VERSION_NAME`), GhostLock shows an in-app banner and a system notification—tapping either opens the verified `https://github.com/...` release page in your browser so you can inspect and download the APK.
+2. Enable **Notify When New Release Is Available** (on Android 13+, grant notification permission when prompted) or tap **Check Now** anytime.
+3. When a newer tag is detected compared to your installed version (`BuildConfig.VERSION_NAME`), GhostLock shows an in-app banner and a system notification—tapping either opens the verified `https://github.com/cmensah/GhostLock/...` release page in your browser so you can inspect and download the APK.
 
 ---
 
@@ -160,7 +159,7 @@ All screens, trainer dialogs, practice feedback messages, decoy overlays, and st
 
 ### Option 1: GitHub Releases (Pre-built APK)
 Every push to `main` automatically runs the Robolectric test suite, reads `versionName` directly from `app/build.gradle.kts`, verifies the APK signature, and publishes a clean versioned release via GitHub Actions:
-1. Open the **[Releases](https://github.com/your-username/GhostLock/releases)** page in your repository.
+1. Open the **[Releases](https://github.com/cmensah/GhostLock/releases)** page in this repository.
 2. Download the latest `GhostLock-v<version>.apk` (e.g. `GhostLock-v1.1.0.apk`) and optionally verify its `.sha256` checksum.
 3. On your Android device, tap the downloaded APK and choose **Install**.
 
@@ -169,7 +168,7 @@ Clone the repository and build locally with Gradle:
 
 ```bash
 # Clone the repository
-git clone https://github.com/your-username/GhostLock.git
+git clone https://github.com/cmensah/GhostLock.git
 cd GhostLock
 
 # Run JVM & Robolectric unit tests
@@ -195,7 +194,7 @@ The workflow at `.github/workflows/release.yml` automatically extracts the exact
 GhostLock is built with a strict privacy-first posture:
 - **Hardware-Backed Encryption**: Secret gestures, unlock configurations, and security audit logs are encrypted at rest using Android Keystore (`AES-256-GCM`). Emergency PINs are salted and hashed with `PBKDF2-HMAC-SHA256` (never stored in plaintext) and protected by progressive anti-brute-force lockouts.
 - **No Cloud Backups (`allowBackup="false"`)**: Private local data is explicitly excluded from Android cloud auto-backup.
-- **Opt-In Read-Only GitHub Checks**: `android.permission.INTERNET` is used exclusively when you configure a GitHub repository (`owner/repo`) and check `https://api.github.com/repos/<owner>/<repo>/releases/latest`. Repository slugs are strictly regex-validated, release URLs are pinned to `https://github.com/`, and zero analytics, ads, crash reporters, or tracking headers are sent.
+- **Opt-In Read-Only Official GitHub Checks**: `android.permission.INTERNET` is used exclusively for read-only checks against the pinned official endpoint `https://api.github.com/repos/cmensah/GhostLock/releases/latest`. Opened release URLs are strictly validated against `https://github.com/cmensah/GhostLock/`, and zero analytics, ads, crash reporters, or tracking headers are sent.
 
 ---
 

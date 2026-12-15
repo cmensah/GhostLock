@@ -1,12 +1,18 @@
 package com.example
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.res.AssetManager
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -33,6 +39,14 @@ import com.example.ui.theme.GhostLockTheme
 import com.example.ui.viewmodel.LockViewModel
 import java.util.Locale
 
+private class LocalizedContextWrapper(
+  base: Context,
+  private val configContext: Context
+) : ContextWrapper(base) {
+  override fun getResources(): Resources = configContext.resources
+  override fun getAssets(): AssetManager = configContext.assets
+}
+
 class MainActivity : ComponentActivity() {
   private val viewModel: LockViewModel by viewModels()
 
@@ -57,7 +71,10 @@ class MainActivity : ComponentActivity() {
           val config = Configuration(currentConfig).apply {
             setLocale(locale)
           }
-          currentContext.createConfigurationContext(config)
+          LocalizedContextWrapper(
+            base = currentContext,
+            configContext = currentContext.createConfigurationContext(config)
+          )
         } else {
           currentContext
         }
@@ -75,7 +92,9 @@ class MainActivity : ComponentActivity() {
 
       CompositionLocalProvider(
         LocalContext provides localizedContext,
-        LocalConfiguration provides localizedConfig
+        LocalConfiguration provides localizedConfig,
+        LocalActivityResultRegistryOwner provides this@MainActivity,
+        LocalOnBackPressedDispatcherOwner provides this@MainActivity
       ) {
         GhostLockTheme {
           // Sync system window flags, brightness, lock task mode, and immersive bars based on LockState

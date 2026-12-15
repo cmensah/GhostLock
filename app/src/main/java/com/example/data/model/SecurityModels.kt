@@ -98,7 +98,6 @@ enum class UpdateCheckStatus {
   CHECKING,
   UPDATE_AVAILABLE,
   UP_TO_DATE,
-  REPO_NOT_CONFIGURED,
   ERROR
 }
 
@@ -131,7 +130,6 @@ data class SecurityConfig(
   val onboardingCompleted: Boolean = false,
   val selectedLanguageTag: String = "", // Empty string = System Default
   val enableUpdateCheck: Boolean = true,
-  val githubRepoSlug: String = "",
   val dismissedReleaseTag: String = "",
   val lastUpdateCheckMs: Long = 0L
 ) {

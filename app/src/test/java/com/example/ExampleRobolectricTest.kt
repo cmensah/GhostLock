@@ -79,8 +79,7 @@ class ExampleRobolectricTest {
       enableMotionDetection = true,
       motionSensitivity = MotionSensitivity.HIGH,
       appIconAlias = AppIconAlias.CALCULATOR,
-      onboardingCompleted = true,
-      githubRepoSlug = "cmer/GhostLock"
+      onboardingCompleted = true
     )
     repo.updateConfig(customConfig)
     repo.saveEmergencyPin("987654")
@@ -95,7 +94,6 @@ class ExampleRobolectricTest {
     assertTrue(loaded.enableMotionDetection)
     assertEquals(MotionSensitivity.HIGH, loaded.motionSensitivity)
     assertEquals(AppIconAlias.CALCULATOR, loaded.appIconAlias)
-    assertEquals("cmer/GhostLock", loaded.githubRepoSlug)
     assertTrue(repo.verifyEmergencyPin("987654"))
     assertFalse(repo.verifyEmergencyPin("1234"))
   }
@@ -111,13 +109,12 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `github update checker validates slugs urls and semver comparisons`() {
-    assertTrue(GitHubUpdateChecker.isValidRepoSlug("owner-name/GhostLock.Android"))
-    assertFalse(GitHubUpdateChecker.isValidRepoSlug("https://github.com/owner/repo"))
-    assertFalse(GitHubUpdateChecker.isValidRepoSlug("../evil/repo"))
+  fun `github update checker pins strictly to official repo and compares semver`() {
+    assertEquals("cmensah/GhostLock", GitHubUpdateChecker.OFFICIAL_REPO_SLUG)
 
-    assertTrue(GitHubUpdateChecker.isSafeGitHubReleaseUrl("https://github.com/owner/GhostLock/releases/tag/v1.2.0"))
-    assertFalse(GitHubUpdateChecker.isSafeGitHubReleaseUrl("http://github.com/owner/GhostLock/releases"))
+    assertTrue(GitHubUpdateChecker.isSafeGitHubReleaseUrl("https://github.com/cmensah/GhostLock/releases/tag/v1.2.0"))
+    assertFalse(GitHubUpdateChecker.isSafeGitHubReleaseUrl("https://github.com/other-user/GhostLock/releases/tag/v1.2.0"))
+    assertFalse(GitHubUpdateChecker.isSafeGitHubReleaseUrl("http://github.com/cmensah/GhostLock/releases"))
     assertFalse(GitHubUpdateChecker.isSafeGitHubReleaseUrl("https://evil.example.com/apk"))
 
     assertTrue(GitHubUpdateChecker.isRemoteVersionNewer("1.1.0", "v1.2.0"))

@@ -403,7 +403,6 @@ fun SettingsTabScreen(
       GitHubUpdatesSettingsCard(
         uiState = uiState,
         onToggleAutoUpdate = { viewModel.toggleUpdateCheck(it) },
-        onSaveRepoSlug = { viewModel.setGithubRepoSlug(it) },
         onCheckNow = { viewModel.checkForUpdates(manual = true) },
         onOpenRelease = { viewModel.openAvailableUpdateRelease() }
       )

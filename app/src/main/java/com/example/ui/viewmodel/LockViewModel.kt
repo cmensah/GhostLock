@@ -537,32 +537,20 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  // --- GitHub Release Update Checker ---
+  // --- GitHub Release Update Checker (Official Repository Only) ---
 
   fun toggleUpdateCheck(enabled: Boolean) {
     repository.updateConfig(_uiState.value.config.copy(enableUpdateCheck = enabled))
     if (!enabled) {
       _uiState.update { it.copy(showUpdateBanner = false, updateCheckStatus = UpdateCheckStatus.IDLE) }
-    }
-  }
-
-  fun setGithubRepoSlug(slug: String) {
-    val trimmed = slug.trim()
-    repository.updateConfig(
-      _uiState.value.config.copy(
-        githubRepoSlug = trimmed,
-        dismissedReleaseTag = ""
-      )
-    )
-    if (GitHubUpdateChecker.isValidRepoSlug(trimmed)) {
-      checkForUpdates(manual = true)
+    } else {
+      checkForUpdates(manual = false)
     }
   }
 
   private fun maybeAutoCheckForUpdates() {
     val config = _uiState.value.config
     if (!config.onboardingCompleted || !config.enableUpdateCheck) return
-    if (!GitHubUpdateChecker.isValidRepoSlug(config.githubRepoSlug)) return
 
     val now = System.currentTimeMillis()
     if (now - config.lastUpdateCheckMs < AUTO_UPDATE_INTERVAL_MS) return
@@ -570,16 +558,9 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
   }
 
   fun checkForUpdates(manual: Boolean = true) {
-    val config = _uiState.value.config
-    val slug = config.githubRepoSlug.trim()
-    if (!GitHubUpdateChecker.isValidRepoSlug(slug)) {
-      _uiState.update { it.copy(updateCheckStatus = UpdateCheckStatus.REPO_NOT_CONFIGURED) }
-      return
-    }
-
     viewModelScope.launch {
       _uiState.update { it.copy(updateCheckStatus = UpdateCheckStatus.CHECKING) }
-      val result = GitHubUpdateChecker.fetchLatestRelease(slug)
+      val result = GitHubUpdateChecker.fetchLatestRelease()
       val now = System.currentTimeMillis()
       repository.updateConfig(_uiState.value.config.copy(lastUpdateCheckMs = now))
 

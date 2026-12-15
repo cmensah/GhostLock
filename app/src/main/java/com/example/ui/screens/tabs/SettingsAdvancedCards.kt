@@ -3,6 +3,7 @@ package com.example.ui.screens.tabs
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -26,7 +27,7 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Calculate
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Shield
@@ -39,15 +40,9 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -66,6 +61,7 @@ import com.example.data.model.DecoyMode
 import com.example.data.model.MotionSensitivity
 import com.example.data.model.SecurityConfig
 import com.example.data.model.UpdateCheckStatus
+import com.example.logic.GitHubUpdateChecker
 import com.example.ui.theme.CyberAmber
 import com.example.ui.theme.CyberCyanPrimary
 import com.example.ui.theme.CyberDarkSurface
@@ -360,20 +356,21 @@ fun DiscreetIconSettingsCard(
 fun GitHubUpdatesSettingsCard(
   uiState: LockUiState,
   onToggleAutoUpdate: (Boolean) -> Unit,
-  onSaveRepoSlug: (String) -> Unit,
   onCheckNow: () -> Unit,
   onOpenRelease: () -> Unit
 ) {
   val context = LocalContext.current
-  var repoInput by remember(uiState.config.githubRepoSlug) {
-    mutableStateOf(uiState.config.githubRepoSlug)
-  }
 
-  val notifPermissionLauncher = rememberLauncherForActivityResult(
-    contract = ActivityResultContracts.RequestPermission()
-  ) { _ ->
-    // Even if notification permission is declined, the in-app banner still works cleanly
-    onToggleAutoUpdate(true)
+  val hasRegistryOwner = LocalActivityResultRegistryOwner.current != null
+  val notifPermissionLauncher = if (hasRegistryOwner) {
+    rememberLauncherForActivityResult(
+      contract = ActivityResultContracts.RequestPermission()
+    ) { _ ->
+      // Even if notification permission is declined, the in-app banner still works cleanly
+      onToggleAutoUpdate(true)
+    }
+  } else {
+    null
   }
 
   Card(
@@ -434,7 +431,7 @@ fun GitHubUpdatesSettingsCard(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
               ) == PackageManager.PERMISSION_GRANTED
-              if (!granted) {
+              if (!granted && notifPermissionLauncher != null) {
                 notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
               } else {
                 onToggleAutoUpdate(true)
@@ -447,73 +444,52 @@ fun GitHubUpdatesSettingsCard(
         )
       }
 
-      // Repo slug input + Save
+      // Read-only pinned official repository indicator
       Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        OutlinedTextField(
-          value = repoInput,
-          onValueChange = { repoInput = it },
-          label = { Text(stringResource(R.string.label_github_repo), fontSize = 11.sp) },
-          placeholder = { Text(stringResource(R.string.placeholder_github_repo), fontSize = 12.sp) },
-          singleLine = true,
-          modifier = Modifier
-            .weight(1f)
-            .testTag("github_repo_input"),
-          colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = CyberGreen,
-            unfocusedBorderColor = CyberOutline,
-            focusedContainerColor = CyberDarkSurfaceVariant,
-            unfocusedContainerColor = CyberDarkSurfaceVariant,
-            focusedTextColor = TextPrimary,
-            unfocusedTextColor = TextPrimary
-          )
-        )
-
-        OutlinedButton(
-          onClick = { onSaveRepoSlug(repoInput) },
-          colors = ButtonDefaults.outlinedButtonColors(contentColor = CyberCyanPrimary),
-          shape = RoundedCornerShape(10.dp),
-          modifier = Modifier.testTag("btn_save_github_repo")
-        ) {
-          Text(stringResource(R.string.btn_save_repo), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        }
-      }
-
-      // Check Now + Status feedback
-      Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .background(CyberDarkSurfaceVariant, RoundedCornerShape(10.dp))
+          .border(1.dp, CyberOutline, RoundedCornerShape(10.dp))
+          .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
       ) {
-        OutlinedButton(
-          onClick = onCheckNow,
-          enabled = uiState.updateCheckStatus != UpdateCheckStatus.CHECKING,
-          colors = ButtonDefaults.outlinedButtonColors(contentColor = CyberGreen),
-          shape = RoundedCornerShape(10.dp),
-          modifier = Modifier.testTag("btn_check_updates")
-        ) {
-          if (uiState.updateCheckStatus == UpdateCheckStatus.CHECKING) {
-            CircularProgressIndicator(
-              modifier = Modifier.size(14.dp),
-              strokeWidth = 2.dp,
-              color = CyberGreen
-            )
-          } else {
-            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
-          }
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(stringResource(R.string.btn_check_updates), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        }
-
         Text(
-          text = "v${BuildConfig.VERSION_NAME}",
+          text = "github.com/${GitHubUpdateChecker.OFFICIAL_REPO_SLUG}",
           color = TextSecondary,
           fontFamily = JetBrainsMonoFontFamily,
           fontSize = 11.sp
         )
+        Text(
+          text = "v${BuildConfig.VERSION_NAME}",
+          color = CyberCyanPrimary,
+          fontFamily = JetBrainsMonoFontFamily,
+          fontSize = 11.sp,
+          fontWeight = FontWeight.Bold
+        )
+      }
+
+      // Check Now button
+      OutlinedButton(
+        onClick = onCheckNow,
+        enabled = uiState.updateCheckStatus != UpdateCheckStatus.CHECKING,
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = CyberGreen),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+          .fillMaxWidth()
+          .testTag("btn_check_updates")
+      ) {
+        if (uiState.updateCheckStatus == UpdateCheckStatus.CHECKING) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(14.dp),
+            strokeWidth = 2.dp,
+            color = CyberGreen
+          )
+        } else {
+          Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+        }
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(stringResource(R.string.btn_check_updates), fontSize = 12.sp, fontWeight = FontWeight.Bold)
       }
 
       val statusMessage: Pair<String, Color>? = when (uiState.updateCheckStatus) {
@@ -524,7 +500,6 @@ fun GitHubUpdatesSettingsCard(
           val tag = uiState.availableUpdate?.latestTag ?: ""
           stringResource(R.string.update_status_available, tag) to CyberGreen
         }
-        UpdateCheckStatus.REPO_NOT_CONFIGURED -> stringResource(R.string.update_status_not_configured) to CyberAmber
         UpdateCheckStatus.ERROR -> stringResource(R.string.update_status_error) to CyberRed
       }
 
@@ -547,7 +522,7 @@ fun GitHubUpdatesSettingsCard(
             .fillMaxWidth()
             .testTag("btn_open_release_settings")
         ) {
-          Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+          Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(modifier = Modifier.width(8.dp))
           Text(
             text = "${stringResource(R.string.btn_open_release)} (${uiState.availableUpdate.latestTag})",
