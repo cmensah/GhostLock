@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -39,18 +38,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.ui.theme.CyberCyanPrimary
 import com.example.ui.theme.CyberDarkSurface
 import com.example.ui.theme.CyberDarkSurfaceVariant
 import com.example.ui.theme.CyberGreen
 import com.example.ui.theme.CyberOutline
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import kotlinx.coroutines.launch
@@ -77,7 +81,7 @@ fun TapTrainerDialog(
         .testTag("tap_trainer_dialog"),
       colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
       shape = RoundedCornerShape(20.dp),
-      border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
+      border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
     ) {
       Column(
         modifier = Modifier.padding(20.dp),
@@ -89,21 +93,23 @@ fun TapTrainerDialog(
           verticalAlignment = Alignment.CenterVertically
         ) {
           Text(
-            text = "Configure Tap Sequence",
+            text = stringResource(R.string.dialog_tap_title),
             color = TextPrimary,
+            fontFamily = SpaceGroteskFontFamily,
             fontSize = 18.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
           )
           IconButton(
             onClick = onDismiss,
             modifier = Modifier.testTag("close_tap_trainer")
           ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = TextSecondary)
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.btn_close), tint = TextSecondary)
           }
         }
 
         Text(
-          text = "Select the exact number of consecutive rhythmic taps required to unlock the black screen.",
+          text = stringResource(R.string.dialog_tap_desc),
           color = TextSecondary,
           fontSize = 13.sp,
           textAlign = TextAlign.Start,
@@ -112,7 +118,6 @@ fun TapTrainerDialog(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Tap Count Adjuster
         Row(
           modifier = Modifier
             .fillMaxWidth()
@@ -131,18 +136,19 @@ fun TapTrainerDialog(
             enabled = tapCount > 2,
             modifier = Modifier.testTag("decrement_tap_count")
           ) {
-            Icon(Icons.Default.Remove, contentDescription = "Decrease", tint = if (tapCount > 2) CyberCyanPrimary else TextSecondary.copy(alpha = 0.3f))
+            Icon(Icons.Default.Remove, contentDescription = "-", tint = if (tapCount > 2) CyberCyanPrimary else TextSecondary.copy(alpha = 0.3f))
           }
 
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-              text = "$tapCount TAPS",
+              text = stringResource(R.string.label_taps_upper, tapCount),
               color = CyberCyanPrimary,
-              fontSize = 24.sp,
+              fontFamily = JetBrainsMonoFontFamily,
+              fontSize = 22.sp,
               fontWeight = FontWeight.ExtraBold
             )
             Text(
-              text = "Secret Tap Count",
+              text = stringResource(R.string.label_secret_tap_count),
               color = TextSecondary,
               fontSize = 11.sp
             )
@@ -158,15 +164,14 @@ fun TapTrainerDialog(
             enabled = tapCount < 10,
             modifier = Modifier.testTag("increment_tap_count")
           ) {
-            Icon(Icons.Default.Add, contentDescription = "Increase", tint = if (tapCount < 10) CyberCyanPrimary else TextSecondary.copy(alpha = 0.3f))
+            Icon(Icons.Default.Add, contentDescription = "+", tint = if (tapCount < 10) CyberCyanPrimary else TextSecondary.copy(alpha = 0.3f))
           }
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Practice Pad
         Text(
-          text = "Practice Tap Cadence:",
+          text = stringResource(R.string.label_practice_cadence),
           color = TextPrimary,
           fontSize = 13.sp,
           fontWeight = FontWeight.SemiBold,
@@ -199,19 +204,23 @@ fun TapTrainerDialog(
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(
               Icons.Default.TouchApp,
-              contentDescription = "Tap Pad",
+              contentDescription = null,
               tint = if (testTapCount == tapCount) CyberGreen else CyberCyanPrimary,
               modifier = Modifier.size(28.dp)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-              text = if (testTapCount == tapCount) "Unlock Triggered! ($tapCount taps)" else "Taps registered: $testTapCount / $tapCount",
+              text = if (testTapCount == tapCount) {
+                stringResource(R.string.msg_tap_unlocked, tapCount)
+              } else {
+                stringResource(R.string.feedback_tap_progress, testTapCount, tapCount)
+              },
               color = if (testTapCount == tapCount) CyberGreen else TextPrimary,
               fontSize = 13.sp,
               fontWeight = FontWeight.Medium
             )
             Text(
-              text = "Tap rhythmically to practice",
+              text = stringResource(R.string.hint_tap_practice),
               color = TextSecondary,
               fontSize = 11.sp
             )
@@ -224,15 +233,16 @@ fun TapTrainerDialog(
           onClick = { onSaveTapCount(tapCount) },
           modifier = Modifier
             .fillMaxWidth()
+            .height(48.dp)
             .testTag("save_tap_count_button"),
           colors = ButtonDefaults.buttonColors(
             containerColor = CyberCyanPrimary,
             contentColor = Color.Black
           )
         ) {
-          Icon(Icons.Default.Check, contentDescription = "Save", modifier = Modifier.size(18.dp))
+          Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(modifier = Modifier.size(8.dp))
-          Text("Set as $tapCount Taps Code")
+          Text(stringResource(R.string.btn_save_tap_code, tapCount), fontWeight = FontWeight.Bold)
         }
       }
     }

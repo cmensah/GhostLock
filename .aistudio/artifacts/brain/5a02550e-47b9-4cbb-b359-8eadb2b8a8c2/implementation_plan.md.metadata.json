@@ -1,6 +1,0 @@
-{
-  "summary":  "Internationalization and dynamic per-app language switcher plan for GhostLock. Adds full localization for 5 languages (English, French, Spanish, German, Portuguese), system-locale auto-adaptation, in-app language selection in the Settings tab, and dynamic Compose locale re-composition.",
-  "updatedAt":  "2026-10-22T16:23:16.524108595Z",
-  "requestFeedback":  true,
-  "userFacing":  true
-}

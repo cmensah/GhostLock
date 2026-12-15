@@ -8,15 +8,26 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.BuildConfig
+import com.example.data.model.AppIconAlias
+import com.example.data.model.DecoyMode
+import com.example.data.model.EventDetailCode
 import com.example.data.model.EventType
 import com.example.data.model.FailsafeCorner
 import com.example.data.model.LockState
+import com.example.data.model.MotionSensitivity
 import com.example.data.model.PointF
+import com.example.data.model.PracticeFeedback
+import com.example.data.model.ReleaseUpdateInfo
 import com.example.data.model.SecurityConfig
 import com.example.data.model.SecurityEvent
 import com.example.data.model.UnlockType
+import com.example.data.model.UpdateCheckStatus
 import com.example.data.repository.SecurityRepository
+import com.example.logic.AppIconSwitcher
 import com.example.logic.GestureMatcher
+import com.example.logic.GitHubUpdateChecker
+import com.example.logic.UpdateNotifier
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,18 +35,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 data class LockUiState(
   val config: SecurityConfig = SecurityConfig(),
+  val showSplash: Boolean = true,
   val lockState: LockState = LockState.DASHBOARD,
   val isArmed: Boolean = false,
   val armCountdown: Int? = null,
   val isEmergencyPinOpen: Boolean = false,
   val enteredEmergencyPin: String = "",
-  val pinErrorMessage: String? = null,
+  val isPinError: Boolean = false,
+  val pinLockoutRemainingSec: Int = 0,
   val testModeActive: Boolean = false,
-  val testFeedback: String? = null,
+  val practiceFeedback: PracticeFeedback = PracticeFeedback.None,
   val testFeedbackSuccess: Boolean = false,
+  val previewDecoyMode: DecoyMode? = null,
   val logs: List<SecurityEvent> = emptyList(),
   val activeTrainingType: UnlockType? = null,
   val showLogsDialog: Boolean = false,
@@ -44,11 +59,15 @@ data class LockUiState(
   val tempQuadrantList: List<Int> = emptyList(),
   val tempTapCount: Int = 4,
   val isShowingDeadBattery: Boolean = false,
-  val failedAttempts: Int = 0
+  val failedAttempts: Int = 0,
+  val updateCheckStatus: UpdateCheckStatus = UpdateCheckStatus.IDLE,
+  val availableUpdate: ReleaseUpdateInfo? = null,
+  val showUpdateBanner: Boolean = false
 )
 
 class LockViewModel(application: Application) : AndroidViewModel(application) {
-  private val repository = SecurityRepository(application.applicationContext)
+  private val appContext = application.applicationContext
+  private val repository = SecurityRepository(appContext)
   private val vibrator: Vibrator? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
     val vibratorManager = application.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
     vibratorManager?.defaultVibrator
@@ -57,11 +76,12 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
     application.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
   }
 
-  private val _uiState = MutableStateFlow(LockUiState())
+  private val _uiState = MutableStateFlow(LockUiState(config = repository.configFlow.value))
   val uiState: StateFlow<LockUiState> = _uiState.asStateFlow()
 
   private var countdownJob: Job? = null
   private var deadBatteryJob: Job? = null
+  private var pinLockoutJob: Job? = null
   private var tapAccumulator = mutableListOf<Long>()
   private var quadrantAccumulator = mutableListOf<Int>()
   private var lastTapTimestamp = 0L
@@ -77,15 +97,42 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(logs = events) }
       }
     }
+    refreshPinLockoutTicker()
+  }
+
+  fun onSplashFinished() {
+    _uiState.update { it.copy(showSplash = false) }
+    maybeAutoCheckForUpdates()
+  }
+
+  fun handleQuickTileArm() {
+    val config = _uiState.value.config
+    _uiState.update { it.copy(showSplash = false) }
+    if (config.onboardingCompleted) {
+      repository.logEvent(EventType.ARMED, detailCode = EventDetailCode.ARMED_QUICK_TILE)
+      triggerLockNow(immediate = true)
+    }
+  }
+
+  fun completeOnboarding(newPin: String, corner: FailsafeCorner) {
+    if (newPin.length in 4..8 && newPin != SecurityConfig.DEFAULT_LEGACY_PIN) {
+      repository.saveEmergencyPin(newPin)
+      val updated = repository.configFlow.value.copy(
+        failsafeCorner = corner,
+        onboardingCompleted = true
+      )
+      repository.updateConfig(updated)
+      maybeAutoCheckForUpdates()
+    }
   }
 
   fun toggleArmed() {
     val newArmed = !_uiState.value.isArmed
     _uiState.update { it.copy(isArmed = newArmed) }
     if (newArmed) {
-      repository.logEvent(EventType.ARMED, "GhostLock armed by user")
+      repository.logEvent(EventType.ARMED, detailCode = EventDetailCode.ARMED_USER)
     } else {
-      repository.logEvent(EventType.DISARMED, "GhostLock disarmed")
+      repository.logEvent(EventType.DISARMED, detailCode = EventDetailCode.DISARMED_USER)
     }
   }
 
@@ -116,10 +163,11 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
   private fun startLockTransition() {
     tapAccumulator.clear()
     quadrantAccumulator.clear()
+    repository.logEvent(EventType.ARMED, detailCode = EventDetailCode.ARMED_USER)
     if (_uiState.value.config.enableFakeShutdown) {
       _uiState.update { it.copy(lockState = LockState.FAKING_SHUTDOWN, isArmed = true) }
       viewModelScope.launch {
-        delay(2500) // Fake shutdown duration
+        delay(2500)
         _uiState.update { it.copy(lockState = LockState.LOCKED) }
       }
     } else {
@@ -127,19 +175,19 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  // --- Lock Screen Touch Handlers ---
+  // --- Lock Screen Touch & Sensor Handlers ---
 
   fun onGestureCompleted(points: List<PointF>, isTestMode: Boolean = false) {
     if (points.size < 4) return
     val template = _uiState.value.config.savedSymbolPoints
     val score = GestureMatcher.calculateMatchScore(points, template)
     val isMatch = score >= 0.65f
+    val percent = (score * 100).toInt()
 
     if (isTestMode) {
-      val percent = (score * 100).toInt()
       _uiState.update {
         it.copy(
-          testFeedback = if (isMatch) "Match confirmed! ($percent%)" else "Symbol mismatch ($percent%). Try again.",
+          practiceFeedback = if (isMatch) PracticeFeedback.SymbolMatch(percent) else PracticeFeedback.SymbolMismatch(percent),
           testFeedbackSuccess = isMatch
         )
       }
@@ -148,9 +196,9 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     if (isMatch) {
-      handleUnlockSuccess(EventType.UNLOCKED_SYMBOL, "Matched secret symbol (${(score * 100).toInt()}%)")
+      handleUnlockSuccess(EventType.UNLOCKED_SYMBOL, EventDetailCode.UNLOCKED_SYMBOL_SCORE, percent.toString())
     } else {
-      handleFailedAttempt("Drawn symbol mismatch (${(score * 100).toInt()}%)")
+      handleFailedAttempt(EventDetailCode.FAILED_SYMBOL_SCORE, percent.toString())
     }
   }
 
@@ -169,7 +217,7 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
       if (current == targetCount) {
         _uiState.update {
           it.copy(
-            testFeedback = "Tap sequence matched! ($current/$targetCount taps)",
+            practiceFeedback = PracticeFeedback.TapMatch(current, targetCount),
             testFeedbackSuccess = true
           )
         }
@@ -178,7 +226,7 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
       } else if (current > targetCount) {
         _uiState.update {
           it.copy(
-            testFeedback = "Too many taps ($current). Target is $targetCount.",
+            practiceFeedback = PracticeFeedback.TapTooMany(current, targetCount),
             testFeedbackSuccess = false
           )
         }
@@ -186,7 +234,7 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
       } else {
         _uiState.update {
           it.copy(
-            testFeedback = "Taps registered: $current / $targetCount",
+            practiceFeedback = PracticeFeedback.TapProgress(current, targetCount),
             testFeedbackSuccess = false
           )
         }
@@ -195,10 +243,10 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     if (tapAccumulator.size == targetCount) {
-      handleUnlockSuccess(EventType.UNLOCKED_TAPS, "Completed $targetCount-tap sequence")
+      handleUnlockSuccess(EventType.UNLOCKED_TAPS, EventDetailCode.UNLOCKED_TAPS_COUNT, targetCount.toString())
       tapAccumulator.clear()
     } else if (tapAccumulator.size > targetCount + 2) {
-      handleFailedAttempt("Tap sequence exceeded expected count")
+      handleFailedAttempt(EventDetailCode.FAILED_TAPS_EXCEEDED)
       tapAccumulator.clear()
     }
   }
@@ -207,45 +255,42 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
     quadrantAccumulator.add(quadrant)
     val targetCombo = _uiState.value.config.savedQuadrantCombo
 
-    // Check prefix
     val currentSub = quadrantAccumulator.toList()
     val isPrefix = targetCombo.take(currentSub.size) == currentSub
 
     if (!isPrefix) {
-      // Wrong quadrant sequence
       if (isTestMode) {
         _uiState.update {
           it.copy(
-            testFeedback = "Incorrect quadrant sequence. Resetting.",
+            practiceFeedback = PracticeFeedback.QuadrantMismatch,
             testFeedbackSuccess = false
           )
         }
       } else {
-        handleFailedAttempt("Incorrect quadrant sequence")
+        handleFailedAttempt(EventDetailCode.FAILED_QUADRANTS)
       }
       quadrantAccumulator.clear()
       return
     }
 
     if (currentSub.size == targetCombo.size) {
-      // Complete match!
       if (isTestMode) {
         _uiState.update {
           it.copy(
-            testFeedback = "Quadrant pattern matched: ${targetCombo.joinToString(" \u2192 ")}",
+            practiceFeedback = PracticeFeedback.QuadrantMatch(targetCombo.joinToString(" \u2192 ") { q -> "Q$q" }),
             testFeedbackSuccess = true
           )
         }
         triggerHapticFeedback()
       } else {
-        handleUnlockSuccess(EventType.UNLOCKED_QUADRANTS, "Matched quadrant pattern")
+        handleUnlockSuccess(EventType.UNLOCKED_QUADRANTS, EventDetailCode.UNLOCKED_QUADRANTS_OK)
       }
       quadrantAccumulator.clear()
     } else {
       if (isTestMode) {
         _uiState.update {
           it.copy(
-            testFeedback = "Quadrant ${currentSub.size}/${targetCombo.size}: Q$quadrant registered",
+            practiceFeedback = PracticeFeedback.QuadrantProgress(currentSub.size, targetCombo.size, quadrant),
             testFeedbackSuccess = false
           )
         }
@@ -253,32 +298,51 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  fun onMotionTamperDetected(peakMs2: Float) {
+    if (_uiState.value.lockState != LockState.LOCKED) return
+    val currentAttempts = _uiState.value.failedAttempts + 1
+    _uiState.update { it.copy(failedAttempts = currentAttempts) }
+    val formattedPeak = String.format(Locale.US, "%.1f", peakMs2)
+    repository.logEvent(
+      type = EventType.MOTION_TAMPER,
+      detailCode = EventDetailCode.MOTION_PICKUP_DETECTED,
+      detailArg = formattedPeak
+    )
+    triggerDeadBatteryFlash()
+  }
+
+  // --- Emergency Corner PIN & Anti-Brute-Force Lockout ---
+
   fun onEmergencyCornerLongPressed() {
+    refreshPinLockoutTicker()
     _uiState.update {
       it.copy(
         isEmergencyPinOpen = true,
         enteredEmergencyPin = "",
-        pinErrorMessage = null
+        isPinError = false
       )
     }
     triggerHapticFeedback()
   }
 
   fun appendEmergencyPinDigit(digit: Char) {
+    if (_uiState.value.pinLockoutRemainingSec > 0) return
     val current = _uiState.value.enteredEmergencyPin
-    if (current.length < 8) {
+    val targetLen = _uiState.value.config.pinLength
+    if (current.length < targetLen) {
       val updated = current + digit
-      _uiState.update { it.copy(enteredEmergencyPin = updated, pinErrorMessage = null) }
-      if (updated.length == _uiState.value.config.backupPin.length) {
+      _uiState.update { it.copy(enteredEmergencyPin = updated, isPinError = false) }
+      if (updated.length == targetLen) {
         submitEmergencyPin()
       }
     }
   }
 
   fun deleteEmergencyPinDigit() {
+    if (_uiState.value.pinLockoutRemainingSec > 0) return
     val current = _uiState.value.enteredEmergencyPin
     if (current.isNotEmpty()) {
-      _uiState.update { it.copy(enteredEmergencyPin = current.dropLast(1), pinErrorMessage = null) }
+      _uiState.update { it.copy(enteredEmergencyPin = current.dropLast(1), isPinError = false) }
     }
   }
 
@@ -287,55 +351,97 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
       it.copy(
         isEmergencyPinOpen = false,
         enteredEmergencyPin = "",
-        pinErrorMessage = null
+        isPinError = false
       )
     }
   }
 
   fun submitEmergencyPin() {
+    if (_uiState.value.pinLockoutRemainingSec > 0) return
     val entered = _uiState.value.enteredEmergencyPin
-    val actual = _uiState.value.config.backupPin
-    if (entered == actual) {
-      _uiState.update { it.copy(isEmergencyPinOpen = false, enteredEmergencyPin = "") }
-      handleUnlockSuccess(EventType.UNLOCKED_FAILSAFE_PIN, "Unlocked via Emergency Corner PIN")
+    if (repository.verifyEmergencyPin(entered)) {
+      repository.resetPinFailures()
+      pinLockoutJob?.cancel()
+      _uiState.update {
+        it.copy(
+          isEmergencyPinOpen = false,
+          enteredEmergencyPin = "",
+          isPinError = false,
+          pinLockoutRemainingSec = 0
+        )
+      }
+      handleUnlockSuccess(EventType.UNLOCKED_FAILSAFE_PIN, EventDetailCode.UNLOCKED_PIN_OK)
     } else {
+      val (attempts, _) = repository.recordPinFailure()
+      refreshPinLockoutTicker()
       _uiState.update {
         it.copy(
           enteredEmergencyPin = "",
-          pinErrorMessage = "Incorrect PIN. Stealth lock remains active."
+          isPinError = true
         )
       }
-      handleFailedAttempt("Failed emergency PIN attempt")
+      handleFailedAttempt(EventDetailCode.FAILED_PIN, attempts.toString())
     }
   }
 
-  private fun handleUnlockSuccess(eventType: EventType, details: String) {
+  private fun refreshPinLockoutTicker() {
+    pinLockoutJob?.cancel()
+    val untilMs = repository.getPinLockoutUntilMs()
+    val remainingMs = untilMs - System.currentTimeMillis()
+    if (remainingMs <= 0L) {
+      _uiState.update { it.copy(pinLockoutRemainingSec = 0) }
+      return
+    }
+    pinLockoutJob = viewModelScope.launch {
+      while (true) {
+        val leftMs = repository.getPinLockoutUntilMs() - System.currentTimeMillis()
+        if (leftMs <= 0L) {
+          _uiState.update { it.copy(pinLockoutRemainingSec = 0) }
+          break
+        }
+        val leftSec = ((leftMs + 999L) / 1000L).toInt()
+        _uiState.update { it.copy(pinLockoutRemainingSec = leftSec) }
+        delay(500L)
+      }
+    }
+  }
+
+  private fun handleUnlockSuccess(
+    eventType: EventType,
+    detailCode: EventDetailCode,
+    detailArg: String = ""
+  ) {
     triggerHapticFeedback()
     deadBatteryJob?.cancel()
-    repository.logEvent(eventType, details)
+    repository.logEvent(type = eventType, detailCode = detailCode, detailArg = detailArg)
     _uiState.update {
       it.copy(
         lockState = LockState.DASHBOARD,
         isEmergencyPinOpen = false,
         enteredEmergencyPin = "",
-        testFeedback = null,
+        isPinError = false,
+        practiceFeedback = PracticeFeedback.None,
         isShowingDeadBattery = false,
         failedAttempts = 0
       )
     }
   }
 
-  private fun handleFailedAttempt(details: String) {
+  private fun handleFailedAttempt(detailCode: EventDetailCode, detailArg: String = "") {
     val currentAttempts = _uiState.value.failedAttempts + 1
     _uiState.update { it.copy(failedAttempts = currentAttempts) }
-    repository.logEvent(EventType.FAILED_ATTEMPT, "$details (Attempt #$currentAttempts)")
+    repository.logEvent(type = EventType.FAILED_ATTEMPT, detailCode = detailCode, detailArg = detailArg)
     triggerDeadBatteryFlash()
   }
 
   fun onHardwareButtonTamper(buttonName: String) {
     val currentAttempts = _uiState.value.failedAttempts + 1
     _uiState.update { it.copy(failedAttempts = currentAttempts) }
-    repository.logEvent(EventType.FAILED_ATTEMPT, "Hardware button ($buttonName) pressed while locked")
+    repository.logEvent(
+      type = EventType.FAILED_ATTEMPT,
+      detailCode = EventDetailCode.FAILED_HARDWARE_BUTTON,
+      detailArg = buttonName
+    )
     triggerDeadBatteryFlash()
   }
 
@@ -344,7 +450,7 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
     deadBatteryJob?.cancel()
     deadBatteryJob = viewModelScope.launch {
       _uiState.update { it.copy(isShowingDeadBattery = true) }
-      delay(1800) // Display 0% dead battery for 1.8 seconds
+      delay(1800)
       _uiState.update { it.copy(isShowingDeadBattery = false) }
     }
   }
@@ -364,62 +470,167 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
   // --- Configuration & Training ---
 
   fun setUnlockType(type: UnlockType) {
-    val updated = _uiState.value.config.copy(activeUnlockType = type)
-    repository.updateConfig(updated)
+    repository.updateConfig(_uiState.value.config.copy(activeUnlockType = type))
   }
 
   fun setFailsafeCorner(corner: FailsafeCorner) {
-    val updated = _uiState.value.config.copy(failsafeCorner = corner)
-    repository.updateConfig(updated)
+    repository.updateConfig(_uiState.value.config.copy(failsafeCorner = corner))
+  }
+
+  fun setDecoyMode(mode: DecoyMode) {
+    repository.updateConfig(_uiState.value.config.copy(decoyMode = mode))
+  }
+
+  fun setPreviewDecoyMode(mode: DecoyMode?) {
+    _uiState.update { it.copy(previewDecoyMode = mode) }
+  }
+
+  fun toggleMotionDetection(enabled: Boolean) {
+    repository.updateConfig(_uiState.value.config.copy(enableMotionDetection = enabled))
+  }
+
+  fun setMotionSensitivity(sensitivity: MotionSensitivity) {
+    repository.updateConfig(_uiState.value.config.copy(motionSensitivity = sensitivity))
+  }
+
+  fun setAppIconAlias(alias: AppIconAlias) {
+    AppIconSwitcher.applyAlias(appContext, alias)
+    repository.updateConfig(_uiState.value.config.copy(appIconAlias = alias))
   }
 
   fun toggleFakeShutdown(enabled: Boolean) {
-    val updated = _uiState.value.config.copy(enableFakeShutdown = enabled)
-    repository.updateConfig(updated)
+    repository.updateConfig(_uiState.value.config.copy(enableFakeShutdown = enabled))
   }
 
   fun toggleVibrateOnSuccess(enabled: Boolean) {
-    val updated = _uiState.value.config.copy(vibrateOnSuccess = enabled)
-    repository.updateConfig(updated)
+    repository.updateConfig(_uiState.value.config.copy(vibrateOnSuccess = enabled))
   }
 
   fun toggleDimBrightness(enabled: Boolean) {
-    val updated = _uiState.value.config.copy(dimBrightnessToMin = enabled)
-    repository.updateConfig(updated)
+    repository.updateConfig(_uiState.value.config.copy(dimBrightnessToMin = enabled))
   }
 
   fun toggleEnableLockTask(enabled: Boolean) {
-    val updated = _uiState.value.config.copy(enableLockTask = enabled)
-    repository.updateConfig(updated)
+    repository.updateConfig(_uiState.value.config.copy(enableLockTask = enabled))
   }
 
   fun toggleAutoReopenOnHome(enabled: Boolean) {
-    val updated = _uiState.value.config.copy(autoReopenOnHome = enabled)
-    repository.updateConfig(updated)
+    repository.updateConfig(_uiState.value.config.copy(autoReopenOnHome = enabled))
   }
 
   fun toggleShowDeadBatteryOnTamper(enabled: Boolean) {
-    val updated = _uiState.value.config.copy(showDeadBatteryOnTamper = enabled)
-    repository.updateConfig(updated)
+    repository.updateConfig(_uiState.value.config.copy(showDeadBatteryOnTamper = enabled))
   }
 
   fun setArmDelaySeconds(seconds: Int) {
-    val updated = _uiState.value.config.copy(armDelaySeconds = seconds)
-    repository.updateConfig(updated)
+    repository.updateConfig(_uiState.value.config.copy(armDelaySeconds = seconds))
   }
 
   fun setLanguage(languageTag: String) {
-    val updated = _uiState.value.config.copy(selectedLanguageTag = languageTag)
-    repository.updateConfig(updated)
+    repository.updateConfig(_uiState.value.config.copy(selectedLanguageTag = languageTag))
   }
 
   fun setBackupPin(pin: String) {
     if (pin.length in 4..8) {
-      val updated = _uiState.value.config.copy(backupPin = pin)
-      repository.updateConfig(updated)
+      repository.saveEmergencyPin(pin)
       _uiState.update { it.copy(showPinConfigDialog = false) }
     }
   }
+
+  // --- GitHub Release Update Checker ---
+
+  fun toggleUpdateCheck(enabled: Boolean) {
+    repository.updateConfig(_uiState.value.config.copy(enableUpdateCheck = enabled))
+    if (!enabled) {
+      _uiState.update { it.copy(showUpdateBanner = false, updateCheckStatus = UpdateCheckStatus.IDLE) }
+    }
+  }
+
+  fun setGithubRepoSlug(slug: String) {
+    val trimmed = slug.trim()
+    repository.updateConfig(
+      _uiState.value.config.copy(
+        githubRepoSlug = trimmed,
+        dismissedReleaseTag = ""
+      )
+    )
+    if (GitHubUpdateChecker.isValidRepoSlug(trimmed)) {
+      checkForUpdates(manual = true)
+    }
+  }
+
+  private fun maybeAutoCheckForUpdates() {
+    val config = _uiState.value.config
+    if (!config.onboardingCompleted || !config.enableUpdateCheck) return
+    if (!GitHubUpdateChecker.isValidRepoSlug(config.githubRepoSlug)) return
+
+    val now = System.currentTimeMillis()
+    if (now - config.lastUpdateCheckMs < AUTO_UPDATE_INTERVAL_MS) return
+    checkForUpdates(manual = false)
+  }
+
+  fun checkForUpdates(manual: Boolean = true) {
+    val config = _uiState.value.config
+    val slug = config.githubRepoSlug.trim()
+    if (!GitHubUpdateChecker.isValidRepoSlug(slug)) {
+      _uiState.update { it.copy(updateCheckStatus = UpdateCheckStatus.REPO_NOT_CONFIGURED) }
+      return
+    }
+
+    viewModelScope.launch {
+      _uiState.update { it.copy(updateCheckStatus = UpdateCheckStatus.CHECKING) }
+      val result = GitHubUpdateChecker.fetchLatestRelease(slug)
+      val now = System.currentTimeMillis()
+      repository.updateConfig(_uiState.value.config.copy(lastUpdateCheckMs = now))
+
+      result.onSuccess { release ->
+        val isNewer = GitHubUpdateChecker.isRemoteVersionNewer(
+          currentVersion = BuildConfig.VERSION_NAME,
+          remoteTag = release.latestTag
+        )
+        if (isNewer) {
+          val dismissed = _uiState.value.config.dismissedReleaseTag == release.latestTag
+          _uiState.update {
+            it.copy(
+              updateCheckStatus = UpdateCheckStatus.UPDATE_AVAILABLE,
+              availableUpdate = release,
+              showUpdateBanner = manual || !dismissed
+            )
+          }
+          if (!dismissed || manual) {
+            UpdateNotifier.showUpdateAvailableNotification(appContext, release)
+          }
+        } else {
+          _uiState.update {
+            it.copy(
+              updateCheckStatus = UpdateCheckStatus.UP_TO_DATE,
+              availableUpdate = null,
+              showUpdateBanner = false
+            )
+          }
+        }
+      }.onFailure {
+        _uiState.update {
+          it.copy(updateCheckStatus = if (manual) UpdateCheckStatus.ERROR else UpdateCheckStatus.IDLE)
+        }
+      }
+    }
+  }
+
+  fun dismissUpdateBanner() {
+    val tag = _uiState.value.availableUpdate?.latestTag ?: ""
+    if (tag.isNotEmpty()) {
+      repository.updateConfig(_uiState.value.config.copy(dismissedReleaseTag = tag))
+    }
+    _uiState.update { it.copy(showUpdateBanner = false) }
+  }
+
+  fun openAvailableUpdateRelease() {
+    val url = _uiState.value.availableUpdate?.releaseUrl ?: return
+    UpdateNotifier.openReleaseInBrowser(appContext, url)
+  }
+
+  // --- Trainers ---
 
   fun openTraining(type: UnlockType) {
     when (type) {
@@ -506,7 +717,7 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
     _uiState.update {
       it.copy(
         testModeActive = active,
-        testFeedback = if (active) "Sandbox Active. Test your ${it.config.activeUnlockType.displayName} below." else null,
+        practiceFeedback = if (active) PracticeFeedback.SandboxReady(it.config.activeUnlockType) else PracticeFeedback.None,
         testFeedbackSuccess = false
       )
     }
@@ -522,5 +733,9 @@ class LockViewModel(application: Application) : AndroidViewModel(application) {
 
   fun clearLogs() {
     repository.clearLogs()
+  }
+
+  companion object {
+    private const val AUTO_UPDATE_INTERVAL_MS = 6L * 60L * 60L * 1000L // 6 hours
   }
 }

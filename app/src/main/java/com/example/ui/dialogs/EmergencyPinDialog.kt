@@ -27,10 +27,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -43,6 +43,8 @@ import com.example.ui.theme.CyberDarkSurface
 import com.example.ui.theme.CyberDarkSurfaceVariant
 import com.example.ui.theme.CyberOutline
 import com.example.ui.theme.CyberRed
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -50,11 +52,14 @@ import com.example.ui.theme.TextSecondary
 fun EmergencyPinDialog(
   enteredPin: String,
   targetPinLength: Int,
-  errorMessage: String?,
+  isPinError: Boolean,
+  lockoutRemainingSec: Int,
   onDigitPress: (Char) -> Unit,
   onBackspace: () -> Unit,
   onDismiss: () -> Unit
 ) {
+  val isLockedOut = lockoutRemainingSec > 0
+
   Dialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(
@@ -70,7 +75,7 @@ fun EmergencyPinDialog(
         .testTag("emergency_pin_dialog"),
       colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
       shape = RoundedCornerShape(24.dp),
-      border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
+      border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
     ) {
       Column(
         modifier = Modifier.padding(24.dp),
@@ -85,14 +90,15 @@ fun EmergencyPinDialog(
             Icon(
               imageVector = Icons.Default.Lock,
               contentDescription = stringResource(R.string.emergency_keypad_title),
-              tint = CyberCyanPrimary,
+              tint = if (isLockedOut) CyberRed else CyberCyanPrimary,
               modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
               text = stringResource(R.string.emergency_keypad_title),
               color = TextPrimary,
-              fontSize = 17.sp,
+              fontFamily = SpaceGroteskFontFamily,
+              fontSize = 16.sp,
               fontWeight = FontWeight.Bold
             )
           }
@@ -139,9 +145,21 @@ fun EmergencyPinDialog(
           }
         }
 
-        if (errorMessage != null) {
+        if (isLockedOut) {
           Text(
-            text = errorMessage,
+            text = stringResource(R.string.error_pin_lockout, lockoutRemainingSec),
+            color = CyberRed,
+            fontFamily = JetBrainsMonoFontFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+              .padding(top = 6.dp)
+              .testTag("pin_lockout_message")
+          )
+        } else if (isPinError) {
+          Text(
+            text = stringResource(R.string.error_incorrect_pin),
             color = CyberRed,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
@@ -152,7 +170,6 @@ fun EmergencyPinDialog(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Keypad Grid 3x4
         val rows = listOf(
           listOf('1', '2', '3'),
           listOf('4', '5', '6'),
@@ -161,6 +178,7 @@ fun EmergencyPinDialog(
         )
 
         Column(
+          modifier = Modifier.alpha(if (isLockedOut) 0.45f else 1f),
           verticalArrangement = Arrangement.spacedBy(10.dp),
           horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -179,7 +197,7 @@ fun EmergencyPinDialog(
                       contentAlignment = Alignment.Center
                     ) {
                       Text(
-                        text = "CANCEL",
+                        text = stringResource(R.string.btn_cancel_upper),
                         color = TextSecondary,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
@@ -192,13 +210,13 @@ fun EmergencyPinDialog(
                         .size(62.dp)
                         .background(CyberDarkSurfaceVariant, CircleShape)
                         .border(1.dp, CyberOutline, CircleShape)
-                        .clickable { onBackspace() }
+                        .clickable(enabled = !isLockedOut) { onBackspace() }
                         .testTag("pin_backspace"),
                       contentAlignment = Alignment.Center
                     ) {
                       Icon(
                         imageVector = Icons.AutoMirrored.Filled.Backspace,
-                        contentDescription = "Backspace",
+                        contentDescription = stringResource(R.string.cd_backspace),
                         tint = TextPrimary,
                         modifier = Modifier.size(20.dp)
                       )
@@ -210,7 +228,7 @@ fun EmergencyPinDialog(
                         .size(62.dp)
                         .background(CyberDarkSurfaceVariant, CircleShape)
                         .border(1.dp, CyberOutline, CircleShape)
-                        .clickable { onDigitPress(key) }
+                        .clickable(enabled = !isLockedOut) { onDigitPress(key) }
                         .testTag("pin_key_$key"),
                       contentAlignment = Alignment.Center
                     ) {
@@ -219,7 +237,7 @@ fun EmergencyPinDialog(
                         color = TextPrimary,
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = JetBrainsMonoFontFamily
                       )
                     }
                   }

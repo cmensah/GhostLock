@@ -16,11 +16,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntSize
+import com.example.data.model.DecoyMode
 import com.example.data.model.FailsafeCorner
 import com.example.data.model.PointF
 import com.example.data.model.UnlockType
+import com.example.logic.MotionTamperMonitor
 import com.example.ui.dialogs.EmergencyPinDialog
 import com.example.ui.theme.StealthOledBlack
 import com.example.ui.viewmodel.LockUiState
@@ -35,13 +38,27 @@ fun LockScreenOverlay(
   viewModel: LockViewModel,
   modifier: Modifier = Modifier
 ) {
+  val context = LocalContext.current
   var viewSize by remember { mutableStateOf(IntSize.Zero) }
   val strokePoints = remember { mutableStateListOf<PointF>() }
   val scope = rememberCoroutineScope()
   var cornerHoldJob by remember { mutableStateOf<Job?>(null) }
   var isDraggingGesture by remember { mutableStateOf(false) }
 
-  // Cancel hold job when leaving
+  // Active real hardware accelerometer tamper monitoring while locked
+  DisposableEffect(uiState.config.enableMotionDetection, uiState.config.motionSensitivity) {
+    val monitor = if (uiState.config.enableMotionDetection) {
+      MotionTamperMonitor(context) { peak ->
+        viewModel.onMotionTamperDetected(peak)
+      }.also { it.start(uiState.config.motionSensitivity) }
+    } else {
+      null
+    }
+    onDispose {
+      monitor?.stop()
+    }
+  }
+
   DisposableEffect(Unit) {
     onDispose {
       cornerHoldJob?.cancel()
@@ -65,7 +82,6 @@ fun LockScreenOverlay(
               PointerEventType.Press -> {
                 change.consume()
 
-                // 1. Check if touch is inside the secret failsafe corner
                 val isCorner = isTouchInFailsafeCorner(
                   pos = pos,
                   size = viewSize,
@@ -75,21 +91,18 @@ fun LockScreenOverlay(
                 if (isCorner) {
                   cornerHoldJob?.cancel()
                   cornerHoldJob = scope.launch {
-                    delay(3000) // 3-second sustained press triggers emergency PIN
+                    delay(3000)
                     viewModel.onEmergencyCornerLongPressed()
                   }
                 }
 
-                // 2. Process mode-specific down event
                 when (uiState.config.activeUnlockType) {
                   UnlockType.SYMBOL -> {
                     strokePoints.clear()
                     strokePoints.add(PointF(pos.x, pos.y))
                     isDraggingGesture = true
                   }
-                  UnlockType.TAP_COUNT -> {
-                    // Tap will be processed on release or here
-                  }
+                  UnlockType.TAP_COUNT -> Unit
                   UnlockType.QUADRANT_COMBO -> {
                     if (viewSize.width > 0 && viewSize.height > 0) {
                       val q = determineQuadrant(pos, viewSize)
@@ -101,7 +114,6 @@ fun LockScreenOverlay(
 
               PointerEventType.Move -> {
                 change.consume()
-                // If moved too far from corner, cancel corner hold
                 val isCorner = isTouchInFailsafeCorner(
                   pos = pos,
                   size = viewSize,
@@ -131,9 +143,7 @@ fun LockScreenOverlay(
                   UnlockType.TAP_COUNT -> {
                     viewModel.onTapDetected()
                   }
-                  UnlockType.QUADRANT_COMBO -> {
-                    // Handled on press
-                  }
+                  UnlockType.QUADRANT_COMBO -> Unit
                 }
               }
             }
@@ -141,19 +151,27 @@ fun LockScreenOverlay(
         }
       }
   ) {
-    // If user triggered Emergency PIN via corner long-press, show override dialog
+    // Render active stealth decoy visual layer beneath touch listener
+    when (uiState.config.decoyMode) {
+      DecoyMode.PITCH_BLACK -> Unit
+      DecoyMode.SYSTEM_UPDATE -> SystemUpdateDecoyOverlay()
+      DecoyMode.MINIMAL_AOD -> MinimalAodDecoyOverlay()
+    }
+
+    // Emergency PIN keypad when triggered via 3s corner hold
     if (uiState.isEmergencyPinOpen) {
       EmergencyPinDialog(
         enteredPin = uiState.enteredEmergencyPin,
-        targetPinLength = uiState.config.backupPin.length,
-        errorMessage = uiState.pinErrorMessage,
+        targetPinLength = uiState.config.pinLength,
+        isPinError = uiState.isPinError,
+        lockoutRemainingSec = uiState.pinLockoutRemainingSec,
         onDigitPress = { viewModel.appendEmergencyPinDigit(it) },
         onBackspace = { viewModel.deleteEmergencyPinDigit() },
         onDismiss = { viewModel.dismissEmergencyPin() }
       )
     }
 
-    // Deceptive Dead Battery flash on failed attempts or button presses
+    // Deceptive 0% Dead Battery flash on failed attempts, hardware buttons, or motion tamper
     DeadBatteryTamperOverlay(visible = uiState.isShowingDeadBattery)
   }
 }
@@ -164,7 +182,7 @@ private fun isTouchInFailsafeCorner(
   corner: FailsafeCorner
 ): Boolean {
   if (size.width <= 0 || size.height <= 0) return false
-  val threshold = 180f // Corner touch boundary in px
+  val threshold = 180f
 
   return when (corner) {
     FailsafeCorner.TOP_LEFT -> pos.x < threshold && pos.y < threshold
@@ -179,9 +197,9 @@ private fun determineQuadrant(pos: Offset, size: IntSize): Int {
   val midY = size.height / 2f
 
   return when {
-    pos.x < midX && pos.y < midY -> 1 // Top-Left
-    pos.x >= midX && pos.y < midY -> 2 // Top-Right
-    pos.x < midX && pos.y >= midY -> 3 // Bottom-Left
-    else -> 4 // Bottom-Right
+    pos.x < midX && pos.y < midY -> 1
+    pos.x >= midX && pos.y < midY -> 2
+    pos.x < midX && pos.y >= midY -> 3
+    else -> 4
   }
 }

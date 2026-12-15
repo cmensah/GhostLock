@@ -28,9 +28,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.ui.res.stringResource
-import com.example.R
-import com.example.ui.dialogs.LanguageSelectorDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,25 +44,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.example.BuildConfig
+import com.example.R
 import com.example.data.model.FailsafeCorner
-import com.example.data.model.SecurityConfig
+import com.example.ui.dialogs.LanguageSelectorDialog
 import com.example.ui.theme.CyberAmber
 import com.example.ui.theme.CyberCyanPrimary
 import com.example.ui.theme.CyberDarkSurface
 import com.example.ui.theme.CyberDarkSurfaceVariant
 import com.example.ui.theme.CyberGreen
 import com.example.ui.theme.CyberOutline
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.util.localizedShortName
+import com.example.ui.viewmodel.LockUiState
 import com.example.ui.viewmodel.LockViewModel
 
 @Composable
 fun SettingsTabScreen(
-  config: SecurityConfig,
+  uiState: LockUiState,
   viewModel: LockViewModel,
   onNavigateToArm: () -> Unit,
   modifier: Modifier = Modifier
@@ -73,7 +80,10 @@ fun SettingsTabScreen(
     onNavigateToArm()
   }
 
+  val config = uiState.config
   val scrollState = rememberScrollState()
+  var showLanguageDialog by remember { mutableStateOf(false) }
+  var showLicenseDialog by remember { mutableStateOf(false) }
 
   Column(
     modifier = modifier
@@ -88,14 +98,14 @@ fun SettingsTabScreen(
         .widthIn(max = 600.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-      // Emergency Fail-Safe Card
+      // 1. Emergency Fail-Safe Card
       Card(
         modifier = Modifier
           .fillMaxWidth()
           .testTag("failsafe_settings_card"),
         colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
         shape = RoundedCornerShape(18.dp),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberAmber.copy(alpha = 0.5f)))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberAmber.copy(alpha = 0.5f)))
       ) {
         Column(
           modifier = Modifier.padding(18.dp),
@@ -106,13 +116,14 @@ fun SettingsTabScreen(
             Spacer(modifier = Modifier.width(10.dp))
             Column {
               Text(
-                text = "Emergency Fail-Safe & Override",
+                text = stringResource(R.string.title_emergency_failsafe),
                 color = TextPrimary,
+                fontFamily = SpaceGroteskFontFamily,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
               )
               Text(
-                text = "Recover access if you ever forget your secret gesture or pattern",
+                text = stringResource(R.string.desc_emergency_failsafe),
                 color = TextSecondary,
                 fontSize = 11.sp
               )
@@ -120,23 +131,28 @@ fun SettingsTabScreen(
           }
 
           Text(
-            text = "Hold down the secret corner for 3 seconds on the dark screen to summon the master PIN override keypad.",
+            text = stringResource(R.string.hint_emergency_corner),
             color = TextSecondary,
             fontSize = 12.sp
           )
 
-          // Corner Selector
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Secret Fail-Safe Corner:", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+              text = stringResource(R.string.label_secret_corner),
+              color = TextPrimary,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold
+            )
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-              FailsafeCorner.values().forEach { corner ->
+              FailsafeCorner.entries.forEach { corner ->
                 val isSelected = config.failsafeCorner == corner
                 Box(
                   modifier = Modifier
                     .weight(1f)
+                    .height(48.dp)
                     .background(
                       color = if (isSelected) Color(0xFF332600) else CyberDarkSurfaceVariant,
                       shape = RoundedCornerShape(10.dp)
@@ -147,12 +163,11 @@ fun SettingsTabScreen(
                       shape = RoundedCornerShape(10.dp)
                     )
                     .clickable { viewModel.setFailsafeCorner(corner) }
-                    .padding(vertical = 10.dp)
                     .testTag("corner_${corner.name}"),
                   contentAlignment = Alignment.Center
                 ) {
                   Text(
-                    text = corner.shortName,
+                    text = corner.localizedShortName(),
                     color = if (isSelected) CyberAmber else TextPrimary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold
@@ -162,7 +177,7 @@ fun SettingsTabScreen(
             }
           }
 
-          // Master Backup PIN
+          // Master Backup PIN (PBKDF2-encrypted)
           Row(
             modifier = Modifier
               .fillMaxWidth()
@@ -171,9 +186,18 @@ fun SettingsTabScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Column {
-              Text("Master Backup PIN", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-              Text("Configured: \u2022\u2022\u2022\u2022 (${config.backupPin.length} digits)", color = TextSecondary, fontSize = 11.sp)
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = stringResource(R.string.label_master_pin),
+                color = TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+              )
+              Text(
+                text = stringResource(R.string.master_pin_format, config.pinLength),
+                color = TextSecondary,
+                fontSize = 11.sp
+              )
             }
 
             OutlinedButton(
@@ -181,155 +205,110 @@ fun SettingsTabScreen(
               modifier = Modifier.testTag("change_pin_button"),
               colors = ButtonDefaults.outlinedButtonColors(contentColor = CyberAmber)
             ) {
-              Text("Change PIN", fontSize = 11.sp)
+              Text(stringResource(R.string.btn_change_pin), fontSize = 11.sp)
             }
           }
         }
       }
 
-      // Stealth & Lockdown Controls
+      // 2. Stealth Decoy Mode Selector
+      DecoyModeSettingsCard(
+        config = config,
+        onSelectDecoy = { viewModel.setDecoyMode(it) },
+        onPreviewDecoy = { viewModel.setPreviewDecoyMode(it) }
+      )
+
+      // 3. Accelerometer Motion Defense
+      MotionDefenseSettingsCard(
+        config = config,
+        onToggleMotion = { viewModel.toggleMotionDetection(it) },
+        onSelectSensitivity = { viewModel.setMotionSensitivity(it) }
+      )
+
+      // 4. Discreet Launcher Icon
+      DiscreetIconSettingsCard(
+        config = config,
+        onSelectAlias = { viewModel.setAppIconAlias(it) }
+      )
+
+      // 5. Stealth & Hardware Button Lockdown Toggles
       Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
         shape = RoundedCornerShape(18.dp),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
       ) {
         Column(
           modifier = Modifier.padding(18.dp),
           verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
           Text(
-            text = "Stealth & Hardware Button Lockdown",
+            text = stringResource(R.string.title_hardware_lockdown),
             color = TextPrimary,
+            fontFamily = SpaceGroteskFontFamily,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold
           )
 
-          // Fake Empty Battery on Tamper (🪫)
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.Default.BatteryAlert, contentDescription = null, tint = Color(0xFFFF3333), modifier = Modifier.size(20.dp))
-              Spacer(modifier = Modifier.width(10.dp))
-              Column {
-                Text("Fake Empty Battery on Tamper (🪫)", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Flashes depleted 0% battery on buttons or wrong codes, then goes dark", color = TextSecondary, fontSize = 11.sp)
-              }
-            }
-            Switch(
-              checked = config.showDeadBatteryOnTamper,
-              onCheckedChange = { viewModel.toggleShowDeadBatteryOnTamper(it) },
-              modifier = Modifier.testTag("toggle_dead_battery_switch")
-            )
-          }
+          SettingToggleRow(
+            icon = Icons.Default.BatteryAlert,
+            iconTint = Color(0xFFFF3333),
+            title = stringResource(R.string.toggle_dead_battery),
+            description = stringResource(R.string.toggle_dead_battery_desc),
+            checked = config.showDeadBatteryOnTamper,
+            onCheckedChange = { viewModel.toggleShowDeadBatteryOnTamper(it) },
+            testTag = "toggle_dead_battery_switch"
+          )
 
-          // Lock Task Mode (Screen Pinning)
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.Default.Lock, contentDescription = null, tint = CyberCyanPrimary, modifier = Modifier.size(20.dp))
-              Spacer(modifier = Modifier.width(10.dp))
-              Column {
-                Text("Lock Task Mode (Disable Home & Recents)", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Calls OS-level App Pinning to freeze Home, Recents, and Status bar", color = TextSecondary, fontSize = 11.sp)
-              }
-            }
-            Switch(
-              checked = config.enableLockTask,
-              onCheckedChange = { viewModel.toggleEnableLockTask(it) },
-              modifier = Modifier.testTag("toggle_lock_task_switch")
-            )
-          }
+          SettingToggleRow(
+            icon = Icons.Default.Lock,
+            iconTint = CyberCyanPrimary,
+            title = stringResource(R.string.toggle_lock_task),
+            description = stringResource(R.string.toggle_lock_task_desc),
+            checked = config.enableLockTask,
+            onCheckedChange = { viewModel.toggleEnableLockTask(it) },
+            testTag = "toggle_lock_task_switch"
+          )
 
-          // Instant Anti-Home Re-entry
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.Default.Security, contentDescription = null, tint = CyberGreen, modifier = Modifier.size(20.dp))
-              Spacer(modifier = Modifier.width(10.dp))
-              Column {
-                Text("Instant Anti-Home Recapture", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Intercepts lifecycle on Home touch to instantly restore black screen", color = TextSecondary, fontSize = 11.sp)
-              }
-            }
-            Switch(
-              checked = config.autoReopenOnHome,
-              onCheckedChange = { viewModel.toggleAutoReopenOnHome(it) },
-              modifier = Modifier.testTag("toggle_auto_reopen_switch")
-            )
-          }
+          SettingToggleRow(
+            icon = Icons.Default.Security,
+            iconTint = CyberGreen,
+            title = stringResource(R.string.toggle_anti_home),
+            description = stringResource(R.string.toggle_anti_home_desc),
+            checked = config.autoReopenOnHome,
+            onCheckedChange = { viewModel.toggleAutoReopenOnHome(it) },
+            testTag = "toggle_auto_reopen_switch"
+          )
 
-          // Fake Shutdown Toggle
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.Default.BatteryAlert, contentDescription = null, tint = Color(0xFFFF5252), modifier = Modifier.size(20.dp))
-              Spacer(modifier = Modifier.width(10.dp))
-              Column {
-                Text("Fake Low-Battery Shutdown", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Displays simulated Android power-off screen before blacking out", color = TextSecondary, fontSize = 11.sp)
-              }
-            }
-            Switch(
-              checked = config.enableFakeShutdown,
-              onCheckedChange = { viewModel.toggleFakeShutdown(it) },
-              modifier = Modifier.testTag("toggle_fake_shutdown_switch")
-            )
-          }
+          SettingToggleRow(
+            icon = Icons.Default.BatteryAlert,
+            iconTint = Color(0xFFFF5252),
+            title = stringResource(R.string.toggle_fake_shutdown),
+            description = stringResource(R.string.toggle_fake_shutdown_desc),
+            checked = config.enableFakeShutdown,
+            onCheckedChange = { viewModel.toggleFakeShutdown(it) },
+            testTag = "toggle_fake_shutdown_switch"
+          )
 
-          // Dim Brightness
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.Default.BrightnessLow, contentDescription = null, tint = CyberCyanPrimary, modifier = Modifier.size(20.dp))
-              Spacer(modifier = Modifier.width(10.dp))
-              Column {
-                Text("Dim OLED Brightness to 0%", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Reduces backlight to absolute minimum for realistic screen-off", color = TextSecondary, fontSize = 11.sp)
-              }
-            }
-            Switch(
-              checked = config.dimBrightnessToMin,
-              onCheckedChange = { viewModel.toggleDimBrightness(it) },
-              modifier = Modifier.testTag("toggle_dim_brightness_switch")
-            )
-          }
+          SettingToggleRow(
+            icon = Icons.Default.BrightnessLow,
+            iconTint = CyberCyanPrimary,
+            title = stringResource(R.string.toggle_dim_brightness),
+            description = stringResource(R.string.toggle_dim_brightness_desc),
+            checked = config.dimBrightnessToMin,
+            onCheckedChange = { viewModel.toggleDimBrightness(it) },
+            testTag = "toggle_dim_brightness_switch"
+          )
 
-          // Haptic Vibration on Unlock
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-          ) {
-            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.Default.Vibration, contentDescription = null, tint = CyberCyanPrimary, modifier = Modifier.size(20.dp))
-              Spacer(modifier = Modifier.width(10.dp))
-              Column {
-                Text("Haptic Buzz on Unlock", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Subtle vibration to confirm unlock without visual light", color = TextSecondary, fontSize = 11.sp)
-              }
-            }
-            Switch(
-              checked = config.vibrateOnSuccess,
-              onCheckedChange = { viewModel.toggleVibrateOnSuccess(it) },
-              modifier = Modifier.testTag("toggle_vibrate_switch")
-            )
-          }
+          SettingToggleRow(
+            icon = Icons.Default.Vibration,
+            iconTint = CyberCyanPrimary,
+            title = stringResource(R.string.toggle_haptic),
+            description = stringResource(R.string.toggle_haptic_desc),
+            checked = config.vibrateOnSuccess,
+            onCheckedChange = { viewModel.toggleVibrateOnSuccess(it) },
+            testTag = "toggle_vibrate_switch"
+          )
 
           // Arm Delay Selector
           Row(
@@ -337,9 +316,18 @@ fun SettingsTabScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Column {
-              Text("Arming Delay", color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-              Text("Countdown before dark screen engages", color = TextSecondary, fontSize = 11.sp)
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = stringResource(R.string.label_arming_delay),
+                color = TextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+              )
+              Text(
+                text = stringResource(R.string.desc_arming_delay),
+                color = TextSecondary,
+                fontSize = 11.sp
+              )
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -352,12 +340,12 @@ fun SettingsTabScreen(
                       shape = RoundedCornerShape(8.dp)
                     )
                     .clickable { viewModel.setArmDelaySeconds(sec) }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
                     .testTag("delay_${sec}s"),
                   contentAlignment = Alignment.Center
                 ) {
                   Text(
-                    text = if (sec == 0) "Instant" else "${sec}s",
+                    text = if (sec == 0) stringResource(R.string.delay_instant) else "${sec}s",
                     color = if (isSelected) Color.Black else TextPrimary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
@@ -369,12 +357,12 @@ fun SettingsTabScreen(
         }
       }
 
-      // Audit Trail Launcher
+      // 6. Audit Trail Launcher
       Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
         shape = RoundedCornerShape(18.dp),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
       ) {
         Row(
           modifier = Modifier
@@ -383,12 +371,22 @@ fun SettingsTabScreen(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.History, contentDescription = null, tint = CyberCyanPrimary, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-              Text("Security Audit Trail", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-              Text("View all lock, unlock, and tamper history", color = TextSecondary, fontSize = 11.sp)
+              Text(
+                text = stringResource(R.string.title_audit_trail),
+                color = TextPrimary,
+                fontFamily = SpaceGroteskFontFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+              )
+              Text(
+                text = stringResource(R.string.desc_audit_trail),
+                color = TextSecondary,
+                fontSize = 11.sp
+              )
             }
           }
 
@@ -396,21 +394,28 @@ fun SettingsTabScreen(
             onClick = { viewModel.setShowLogsDialog(true) },
             colors = ButtonDefaults.outlinedButtonColors(contentColor = CyberCyanPrimary)
           ) {
-            Text("View Logs", fontSize = 11.sp)
+            Text(stringResource(R.string.btn_view_logs), fontSize = 11.sp)
           }
         }
       }
 
-      // Language Selector Card
-      var showLanguageDialog by remember { mutableStateOf(false) }
+      // 7. GitHub Release Updates Card
+      GitHubUpdatesSettingsCard(
+        uiState = uiState,
+        onToggleAutoUpdate = { viewModel.toggleUpdateCheck(it) },
+        onSaveRepoSlug = { viewModel.setGithubRepoSlug(it) },
+        onCheckNow = { viewModel.checkForUpdates(manual = true) },
+        onOpenRelease = { viewModel.openAvailableUpdateRelease() }
+      )
 
+      // 8. Language Selector Card
       Card(
         modifier = Modifier
           .fillMaxWidth()
           .testTag("language_settings_card"),
         colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
         shape = RoundedCornerShape(18.dp),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberCyanPrimary.copy(alpha = 0.4f)))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberCyanPrimary.copy(alpha = 0.4f)))
       ) {
         Row(
           modifier = Modifier
@@ -423,14 +428,20 @@ fun SettingsTabScreen(
             Icon(Icons.Default.Language, contentDescription = null, tint = CyberCyanPrimary, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(10.dp))
             Column {
-              Text(stringResource(R.string.title_language), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+              Text(
+                text = stringResource(R.string.title_language),
+                color = TextPrimary,
+                fontFamily = SpaceGroteskFontFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+              )
               val activeLangName = when (config.selectedLanguageTag) {
-                "fr" -> "Français 🇫🇷"
-                "es" -> "Español 🇪🇸"
-                "de" -> "Deutsch 🇩🇪"
-                "pt" -> "Português 🇵🇹"
-                "en" -> "English 🇬🇧"
-                else -> "${stringResource(R.string.lang_system_default)} 🌐"
+                "fr" -> "Français \uD83C\uDDEB\uD83C\uDDF7"
+                "es" -> "Español \uD83C\uDDEA\uD83C\uDDF8"
+                "de" -> "Deutsch \uD83C\uDDE9\uD83C\uDDEA"
+                "pt" -> "Português \uD83C\uDDF5\uD83C\uDDF9"
+                "en" -> "English \uD83C\uDDEC\uD83C\uDDE7"
+                else -> "${stringResource(R.string.lang_system_default)} \uD83C\uDF10"
               }
               Text(activeLangName, color = CyberCyanPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
@@ -446,25 +457,12 @@ fun SettingsTabScreen(
         }
       }
 
-      if (showLanguageDialog) {
-        LanguageSelectorDialog(
-          currentTag = config.selectedLanguageTag,
-          onSelectLanguage = { tag ->
-            viewModel.setLanguage(tag)
-            showLanguageDialog = false
-          },
-          onDismiss = { showLanguageDialog = false }
-        )
-      }
-
-      // About & Open Source Card
-      var showLicenseDialog by remember { mutableStateOf(false) }
-
+      // 9. About & Open Source Card
       Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
         shape = RoundedCornerShape(18.dp),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberCyanPrimary.copy(alpha = 0.3f)))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberCyanPrimary.copy(alpha = 0.3f)))
       ) {
         Column(
           modifier = Modifier.padding(18.dp),
@@ -486,8 +484,18 @@ fun SettingsTabScreen(
               }
               Spacer(modifier = Modifier.width(10.dp))
               Column {
-                Text("GhostLock v1.0.0", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("Open Source Stealth Security", color = TextSecondary, fontSize = 11.sp)
+                Text(
+                  text = stringResource(R.string.title_about_app, BuildConfig.VERSION_NAME),
+                  color = TextPrimary,
+                  fontFamily = SpaceGroteskFontFamily,
+                  fontSize = 14.sp,
+                  fontWeight = FontWeight.Bold
+                )
+                Text(
+                  text = stringResource(R.string.subtitle_about_app),
+                  color = TextSecondary,
+                  fontSize = 11.sp
+                )
               }
             }
 
@@ -502,7 +510,7 @@ fun SettingsTabScreen(
           }
 
           Text(
-            text = "GhostLock is an open-source anti-tamper security tool. Zero network permissions, zero telemetry, and zero tracking. All secret gestures and PINs remain strictly encrypted on-device.",
+            text = stringResource(R.string.desc_about_app),
             color = TextSecondary,
             fontSize = 12.sp,
             lineHeight = 16.sp
@@ -516,9 +524,18 @@ fun SettingsTabScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Column {
-              Text("CI/CD Release Pipeline", color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-              Text("Automated APK builds on GitHub push", color = TextSecondary, fontSize = 10.sp)
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = stringResource(R.string.label_cicd_pipeline),
+                color = TextPrimary,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+              )
+              Text(
+                text = stringResource(R.string.desc_cicd_pipeline),
+                color = TextSecondary,
+                fontSize = 10.sp
+              )
             }
 
             OutlinedButton(
@@ -526,41 +543,7 @@ fun SettingsTabScreen(
               colors = ButtonDefaults.outlinedButtonColors(contentColor = CyberCyanPrimary),
               modifier = Modifier.testTag("btn_view_license")
             ) {
-              Text("License", fontSize = 11.sp)
-            }
-          }
-        }
-      }
-
-      if (showLicenseDialog) {
-        androidx.compose.ui.window.Dialog(onDismissRequest = { showLicenseDialog = false }) {
-          Card(
-            modifier = Modifier
-              .fillMaxWidth(0.95f)
-              .padding(16.dp),
-            colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
-            shape = RoundedCornerShape(20.dp),
-            border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
-          ) {
-            Column(
-              modifier = Modifier.padding(20.dp),
-              verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-              Text("Apache License 2.0", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-              Text(
-                text = "Copyright 2026 GhostLock Contributors\n\nLicensed under the Apache License, Version 2.0 (the \"License\"); you may not use this file except in compliance with the License.\n\nYou may obtain a copy of the License at:\nhttp://www.apache.org/licenses/LICENSE-2.0\n\nThis software is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.",
-                color = TextSecondary,
-                fontSize = 12.sp,
-                lineHeight = 16.sp
-              )
-              Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                androidx.compose.material3.Button(
-                  onClick = { showLicenseDialog = false },
-                  colors = ButtonDefaults.buttonColors(containerColor = CyberCyanPrimary, contentColor = Color.Black)
-                ) {
-                  Text("Close", fontWeight = FontWeight.Bold)
-                }
-              }
+              Text(stringResource(R.string.btn_view_license), fontSize = 11.sp)
             }
           }
         }
@@ -568,5 +551,81 @@ fun SettingsTabScreen(
 
       Spacer(modifier = Modifier.height(16.dp))
     }
+  }
+
+  if (showLanguageDialog) {
+    LanguageSelectorDialog(
+      currentTag = config.selectedLanguageTag,
+      onSelectLanguage = { tag ->
+        viewModel.setLanguage(tag)
+        showLanguageDialog = false
+      },
+      onDismiss = { showLanguageDialog = false }
+    )
+  }
+
+  if (showLicenseDialog) {
+    Dialog(onDismissRequest = { showLicenseDialog = false }) {
+      Card(
+        modifier = Modifier
+          .fillMaxWidth(0.95f)
+          .padding(16.dp),
+        colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
+        shape = RoundedCornerShape(20.dp),
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
+      ) {
+        Column(
+          modifier = Modifier.padding(20.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+          Text("Apache License 2.0", color = TextPrimary, fontFamily = SpaceGroteskFontFamily, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+          Text(
+            text = "Copyright 2026 GhostLock Contributors\n\nLicensed under the Apache License, Version 2.0 (the \"License\"); you may not use this file except in compliance with the License.\n\nYou may obtain a copy of the License at:\nhttp://www.apache.org/licenses/LICENSE-2.0\n\nThis software is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.",
+            color = TextSecondary,
+            fontSize = 12.sp,
+            lineHeight = 16.sp
+          )
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Button(
+              onClick = { showLicenseDialog = false },
+              colors = ButtonDefaults.buttonColors(containerColor = CyberCyanPrimary, contentColor = Color.Black)
+            ) {
+              Text(stringResource(R.string.btn_close), fontWeight = FontWeight.Bold)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun SettingToggleRow(
+  icon: ImageVector,
+  iconTint: Color,
+  title: String,
+  description: String,
+  checked: Boolean,
+  onCheckedChange: (Boolean) -> Unit,
+  testTag: String
+) {
+  Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.SpaceBetween,
+    verticalAlignment = Alignment.CenterVertically
+  ) {
+    Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+      Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+      Spacer(modifier = Modifier.width(10.dp))
+      Column {
+        Text(title, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(description, color = TextSecondary, fontSize = 11.sp)
+      }
+    }
+    Switch(
+      checked = checked,
+      onCheckedChange = onCheckedChange,
+      modifier = Modifier.testTag(testTag)
+    )
   }
 }

@@ -147,22 +147,24 @@ The workflow at `.github/workflows/release.yml` automatically builds and signs b
 ## 🔒 Privacy & Threat Model
 
 GhostLock is designed with zero-trust privacy:
-- **No Internet Access**: The app does not request or possess `android.permission.INTERNET`. It cannot communicate with any remote server.
-- **Zero Telemetry**: No Google Analytics, Firebase Analytics, Crashlytics, or telemetry SDKs.
-- **Local Enclave**: Gestures, tap patterns, and emergency PINs are stored in private on-device shared preferences inaccessible to other applications.
+- **Hardware-Backed Encryption**: Secret gestures, unlock configurations, and audit logs are encrypted at rest via Android Keystore (`AES-256-GCM`). Emergency PINs are salted and hashed with `PBKDF2-HMAC-SHA256` (never stored in plaintext) and protected by progressive anti-brute-force lockouts.
+- **No Cloud Backups (`allowBackup="false"`)**: Sensitive local state is explicitly excluded from Android auto-backup.
+- **Opt-In Read-Only GitHub Update Checks**: Internet permission is used solely when you configure your GitHub repository and request a read-only check against `api.github.com/repos/<owner>/<repo>/releases/latest` to notify you of newer releases. Zero analytics, zero telemetry, zero ads, and zero tracking.
 
 ---
 
 ## 🛠️ Tech Stack & Architecture
 
 - **Language**: Kotlin 2.0
-- **UI Toolkit**: Jetpack Compose with Material Design 3
+- **UI Toolkit**: Jetpack Compose with Material Design 3 + Adaptive `NavigationRail`
 - **Architecture**: Model-View-ViewModel (MVVM) + Unidirectional Data Flow (`StateFlow`)
 - **System Integration**:
+  - `AndroidKeyStore` AES-256-GCM & PBKDF2-HMAC-SHA256 cryptographic vault
   - `WindowInsetsControllerCompat` (Sticky immersive system bars)
   - `Activity.startLockTask()` (Native Android screen pinning)
-  - `onUserLeaveHint()` (Lifecycle anti-home recapture)
-- **Testing**: Robolectric JVM unit tests verifying gesture matching algorithms and repository persistence.
+  - `SensorManager` (`TYPE_LINEAR_ACCELERATION` / `TYPE_ACCELEROMETER` tamper defense)
+  - `TileService` (Quick Settings 1-tap stealth arming) & discreet `activity-alias` launcher camouflage
+- **Testing**: Robolectric JVM unit tests verifying cryptography, gesture matching, motion thresholds, update comparison, localization, and repository persistence.
 
 ---
 

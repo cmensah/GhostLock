@@ -1,6 +1,5 @@
 package com.example.ui.dialogs
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,30 +30,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.example.R
+import com.example.data.model.SecurityConfig
 import com.example.ui.theme.CyberCyanPrimary
 import com.example.ui.theme.CyberDarkSurface
 import com.example.ui.theme.CyberDarkSurfaceVariant
 import com.example.ui.theme.CyberOutline
 import com.example.ui.theme.CyberRed
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
 @Composable
 fun PinConfigDialog(
-  currentPin: String,
   onDismiss: () -> Unit,
   onSavePin: (String) -> Unit
 ) {
   var newPin by remember { mutableStateOf("") }
   var confirmPin by remember { mutableStateOf("") }
-  var errorText by remember { mutableStateOf<String?>(null) }
+  var errorResId by remember { mutableStateOf<Int?>(null) }
 
   Dialog(onDismissRequest = onDismiss) {
     Card(
@@ -64,7 +67,7 @@ fun PinConfigDialog(
         .testTag("pin_config_dialog"),
       colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
       shape = RoundedCornerShape(20.dp),
-      border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
+      border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
     ) {
       Column(
         modifier = Modifier.padding(20.dp),
@@ -75,18 +78,24 @@ fun PinConfigDialog(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
             Icon(Icons.Default.Key, contentDescription = null, tint = CyberCyanPrimary, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.size(8.dp))
-            Text("Set Emergency Master PIN", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(
+              text = stringResource(R.string.dialog_pin_title),
+              color = TextPrimary,
+              fontFamily = SpaceGroteskFontFamily,
+              fontSize = 16.sp,
+              fontWeight = FontWeight.Bold
+            )
           }
           IconButton(onClick = onDismiss, modifier = Modifier.testTag("close_pin_config")) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = TextSecondary)
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.btn_close), tint = TextSecondary)
           }
         }
 
         Text(
-          text = "Enter a 4-8 digit emergency PIN used to recover from stealth lockdown if you forget your secret gesture or pattern.",
+          text = stringResource(R.string.dialog_pin_desc),
           color = TextSecondary,
           fontSize = 12.sp,
           modifier = Modifier
@@ -98,8 +107,13 @@ fun PinConfigDialog(
 
         OutlinedTextField(
           value = newPin,
-          onValueChange = { if (it.length <= 8 && it.all { c -> c.isDigit() }) newPin = it },
-          label = { Text("New PIN (4-8 digits)") },
+          onValueChange = {
+            if (it.length <= 8 && it.all { c -> c.isDigit() }) {
+              newPin = it
+              errorResId = null
+            }
+          },
+          label = { Text(stringResource(R.string.label_new_pin)) },
           visualTransformation = PasswordVisualTransformation(),
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
           singleLine = true,
@@ -120,8 +134,13 @@ fun PinConfigDialog(
 
         OutlinedTextField(
           value = confirmPin,
-          onValueChange = { if (it.length <= 8 && it.all { c -> c.isDigit() }) confirmPin = it },
-          label = { Text("Confirm PIN") },
+          onValueChange = {
+            if (it.length <= 8 && it.all { c -> c.isDigit() }) {
+              confirmPin = it
+              errorResId = null
+            }
+          },
+          label = { Text(stringResource(R.string.label_confirm_pin)) },
           visualTransformation = PasswordVisualTransformation(),
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
           singleLine = true,
@@ -138,32 +157,32 @@ fun PinConfigDialog(
           )
         )
 
-        if (errorText != null) {
+        if (errorResId != null) {
           Spacer(modifier = Modifier.height(8.dp))
-          Text(text = errorText!!, color = CyberRed, fontSize = 12.sp)
+          Text(text = stringResource(errorResId!!), color = CyberRed, fontSize = 12.sp)
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
         Button(
           onClick = {
-            if (newPin.length < 4) {
-              errorText = "PIN must be at least 4 digits"
-            } else if (newPin != confirmPin) {
-              errorText = "PINs do not match"
-            } else {
-              onSavePin(newPin)
+            when {
+              newPin.length < 4 -> errorResId = R.string.error_pin_too_short
+              newPin == SecurityConfig.DEFAULT_LEGACY_PIN -> errorResId = R.string.error_default_pin_forbidden
+              newPin != confirmPin -> errorResId = R.string.error_pin_mismatch
+              else -> onSavePin(newPin)
             }
           },
           modifier = Modifier
             .fillMaxWidth()
+            .height(48.dp)
             .testTag("save_pin_button"),
           colors = ButtonDefaults.buttonColors(
             containerColor = CyberCyanPrimary,
             contentColor = Color.Black
           )
         ) {
-          Text("Update Master PIN", fontWeight = FontWeight.Bold)
+          Text(stringResource(R.string.btn_update_pin), fontWeight = FontWeight.Bold)
         }
       }
     }

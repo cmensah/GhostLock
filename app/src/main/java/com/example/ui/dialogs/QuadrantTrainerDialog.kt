@@ -32,18 +32,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.ui.theme.CyberAmber
 import com.example.ui.theme.CyberCyanPrimary
 import com.example.ui.theme.CyberDarkSurface
 import com.example.ui.theme.CyberDarkSurfaceVariant
 import com.example.ui.theme.CyberOutline
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -66,7 +70,7 @@ fun QuadrantTrainerDialog(
         .testTag("quadrant_trainer_dialog"),
       colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
       shape = RoundedCornerShape(20.dp),
-      border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
+      border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
     ) {
       Column(
         modifier = Modifier.padding(20.dp),
@@ -78,21 +82,23 @@ fun QuadrantTrainerDialog(
           verticalAlignment = Alignment.CenterVertically
         ) {
           Text(
-            text = "Record Quadrant Pattern",
+            text = stringResource(R.string.dialog_quadrant_title),
             color = TextPrimary,
+            fontFamily = SpaceGroteskFontFamily,
             fontSize = 18.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
           )
           IconButton(
             onClick = onDismiss,
             modifier = Modifier.testTag("close_quadrant_trainer")
           ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = TextSecondary)
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.btn_close), tint = TextSecondary)
           }
         }
 
         Text(
-          text = "Tap the four screen quadrants below in your secret unlock order (2 to 8 steps).",
+          text = stringResource(R.string.dialog_quadrant_desc),
           color = TextSecondary,
           fontSize = 13.sp,
           textAlign = TextAlign.Start,
@@ -101,7 +107,6 @@ fun QuadrantTrainerDialog(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // Sequence Display
         Row(
           modifier = Modifier
             .fillMaxWidth()
@@ -112,7 +117,7 @@ fun QuadrantTrainerDialog(
         ) {
           if (comboList.isEmpty()) {
             Text(
-              text = "Tap quadrants below to start pattern",
+              text = stringResource(R.string.hint_quadrant_start),
               color = TextSecondary,
               fontSize = 12.sp
             )
@@ -145,7 +150,6 @@ fun QuadrantTrainerDialog(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 2x2 Quadrant Grid
         Column(
           modifier = Modifier
             .size(240.dp)
@@ -161,14 +165,14 @@ fun QuadrantTrainerDialog(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
           ) {
             QuadrantTile(
-              label = "Q1\nTop-Left",
+              label = stringResource(R.string.quadrant_q1),
               modifier = Modifier
                 .weight(1f)
                 .testTag("quadrant_tile_1"),
               onClick = { if (comboList.size < 8) comboList.add(1) }
             )
             QuadrantTile(
-              label = "Q2\nTop-Right",
+              label = stringResource(R.string.quadrant_q2),
               modifier = Modifier
                 .weight(1f)
                 .testTag("quadrant_tile_2"),
@@ -182,14 +186,14 @@ fun QuadrantTrainerDialog(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
           ) {
             QuadrantTile(
-              label = "Q3\nBottom-Left",
+              label = stringResource(R.string.quadrant_q3),
               modifier = Modifier
                 .weight(1f)
                 .testTag("quadrant_tile_3"),
               onClick = { if (comboList.size < 8) comboList.add(3) }
             )
             QuadrantTile(
-              label = "Q4\nBottom-Right",
+              label = stringResource(R.string.quadrant_q4),
               modifier = Modifier
                 .weight(1f)
                 .testTag("quadrant_tile_4"),
@@ -208,12 +212,13 @@ fun QuadrantTrainerDialog(
             onClick = { comboList.clear() },
             modifier = Modifier
               .weight(1f)
+              .height(48.dp)
               .testTag("reset_quadrants_button"),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary)
           ) {
-            Icon(Icons.Default.Refresh, contentDescription = "Clear", modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.btn_clear), modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.size(6.dp))
-            Text("Clear")
+            Text(stringResource(R.string.btn_clear))
           }
 
           Button(
@@ -225,15 +230,16 @@ fun QuadrantTrainerDialog(
             enabled = comboList.size >= 2,
             modifier = Modifier
               .weight(1.5f)
+              .height(48.dp)
               .testTag("save_quadrants_button"),
             colors = ButtonDefaults.buttonColors(
               containerColor = CyberCyanPrimary,
               contentColor = Color.Black
             )
           ) {
-            Icon(Icons.Default.Check, contentDescription = "Save", modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Check, contentDescription = stringResource(R.string.btn_save_pattern), modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.size(6.dp))
-            Text("Save Pattern")
+            Text(stringResource(R.string.btn_save_pattern))
           }
         }
       }

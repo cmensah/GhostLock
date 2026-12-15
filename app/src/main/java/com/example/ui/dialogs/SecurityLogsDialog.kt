@@ -26,14 +26,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.data.model.EventType
 import com.example.data.model.SecurityEvent
 import com.example.ui.theme.CyberAmber
@@ -43,8 +47,12 @@ import com.example.ui.theme.CyberDarkSurfaceVariant
 import com.example.ui.theme.CyberGreen
 import com.example.ui.theme.CyberOutline
 import com.example.ui.theme.CyberRed
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.util.localizedDetails
+import com.example.ui.util.localizedTitle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -55,7 +63,8 @@ fun SecurityLogsDialog(
   onClearLogs: () -> Unit,
   onDismiss: () -> Unit
 ) {
-  val dateFormat = SimpleDateFormat("HH:mm:ss - MMM dd", Locale.getDefault())
+  val locale = Locale.getDefault()
+  val dateFormat = remember(locale) { SimpleDateFormat("HH:mm:ss - MMM dd", locale) }
 
   Dialog(
     onDismissRequest = onDismiss,
@@ -68,7 +77,7 @@ fun SecurityLogsDialog(
         .testTag("security_logs_dialog"),
       colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
       shape = RoundedCornerShape(20.dp),
-      border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
+      border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
     ) {
       Column(modifier = Modifier.padding(20.dp)) {
         Row(
@@ -76,19 +85,25 @@ fun SecurityLogsDialog(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
             Icon(Icons.Default.Security, contentDescription = null, tint = CyberCyanPrimary, modifier = Modifier.size(20.dp))
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Security Audit Trail", color = TextPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(
+              text = stringResource(R.string.title_audit_trail),
+              color = TextPrimary,
+              fontFamily = SpaceGroteskFontFamily,
+              fontSize = 17.sp,
+              fontWeight = FontWeight.Bold
+            )
           }
 
           IconButton(onClick = onDismiss, modifier = Modifier.testTag("close_logs_dialog")) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = TextSecondary)
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.btn_close), tint = TextSecondary)
           }
         }
 
         Text(
-          text = "Chronological record of lock activations, successful entries, and tamper/failure detections.",
+          text = stringResource(R.string.dialog_logs_desc),
           color = TextSecondary,
           fontSize = 12.sp,
           modifier = Modifier.padding(vertical = 4.dp)
@@ -104,7 +119,7 @@ fun SecurityLogsDialog(
               .background(CyberDarkSurfaceVariant, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center
           ) {
-            Text("No security events recorded yet.", color = TextSecondary, fontSize = 13.sp)
+            Text(stringResource(R.string.msg_logs_empty), color = TextSecondary, fontSize = 13.sp)
           }
         } else {
           LazyColumn(
@@ -113,15 +128,16 @@ fun SecurityLogsDialog(
               .height(280.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
           ) {
-            items(events) { event ->
-              val (color, title) = when (event.eventType) {
-                EventType.ARMED -> CyberCyanPrimary to "Device Armed"
-                EventType.DISARMED -> TextSecondary to "Device Disarmed"
-                EventType.UNLOCKED_SYMBOL -> CyberGreen to "Unlocked via Symbol"
-                EventType.UNLOCKED_TAPS -> CyberGreen to "Unlocked via Taps"
-                EventType.UNLOCKED_QUADRANTS -> CyberGreen to "Unlocked via Quadrants"
-                EventType.UNLOCKED_FAILSAFE_PIN -> CyberAmber to "Unlocked via Failsafe PIN"
-                EventType.FAILED_ATTEMPT -> CyberRed to "Tamper / Failed Unlock"
+            items(events, key = { "${it.id}_${it.timestamp}" }) { event ->
+              val color = when (event.eventType) {
+                EventType.ARMED -> CyberCyanPrimary
+                EventType.DISARMED -> TextSecondary
+                EventType.UNLOCKED_SYMBOL,
+                EventType.UNLOCKED_TAPS,
+                EventType.UNLOCKED_QUADRANTS -> CyberGreen
+                EventType.UNLOCKED_FAILSAFE_PIN -> CyberAmber
+                EventType.FAILED_ATTEMPT,
+                EventType.MOTION_TAMPER -> CyberRed
               }
 
               Row(
@@ -141,13 +157,13 @@ fun SecurityLogsDialog(
 
                 Column(modifier = Modifier.weight(1f)) {
                   Text(
-                    text = title,
+                    text = event.eventType.localizedTitle(),
                     color = color,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold
                   )
                   Text(
-                    text = event.details,
+                    text = event.localizedDetails(),
                     color = TextSecondary,
                     fontSize = 11.sp
                   )
@@ -155,7 +171,8 @@ fun SecurityLogsDialog(
 
                 Text(
                   text = dateFormat.format(Date(event.timestamp)),
-                  color = TextSecondary.copy(alpha = 0.7f),
+                  color = TextSecondary.copy(alpha = 0.75f),
+                  fontFamily = JetBrainsMonoFontFamily,
                   fontSize = 10.sp
                 )
               }
@@ -170,11 +187,12 @@ fun SecurityLogsDialog(
             onClick = onClearLogs,
             modifier = Modifier
               .fillMaxWidth()
+              .height(48.dp)
               .testTag("clear_logs_button")
           ) {
-            Icon(Icons.Default.DeleteSweep, contentDescription = "Clear Logs", modifier = Modifier.size(16.dp))
+            Icon(Icons.Default.DeleteSweep, contentDescription = stringResource(R.string.btn_clear_history), modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Clear Event History", color = TextSecondary, fontSize = 12.sp)
+            Text(stringResource(R.string.btn_clear_history), color = TextSecondary, fontSize = 12.sp)
           }
         }
       }

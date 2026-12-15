@@ -24,6 +24,10 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.NewReleases
+import androidx.compose.material.icons.filled.Sensors
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -35,18 +39,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.model.EventType
+import com.example.data.model.ReleaseUpdateInfo
 import com.example.data.model.SecurityConfig
 import com.example.data.model.SecurityEvent
 import com.example.data.model.UnlockType
@@ -56,18 +64,27 @@ import com.example.ui.theme.CyberDarkSurface
 import com.example.ui.theme.CyberDarkSurfaceVariant
 import com.example.ui.theme.CyberGreen
 import com.example.ui.theme.CyberOutline
+import com.example.ui.theme.CyberRed
+import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.util.localizedDetails
+import com.example.ui.util.localizedName
 
 @Composable
 fun ArmTabScreen(
   config: SecurityConfig,
   countdown: Int?,
   recentLogs: List<SecurityEvent>,
+  availableUpdate: ReleaseUpdateInfo?,
+  showUpdateBanner: Boolean,
   onLockNow: (immediate: Boolean) -> Unit,
   onCancelCountdown: () -> Unit,
   onOpenTrainer: (UnlockType) -> Unit,
   onViewLogs: () -> Unit,
+  onOpenUpdate: () -> Unit,
+  onDismissUpdate: () -> Unit,
   modifier: Modifier = Modifier
 ) {
   val scrollState = rememberScrollState()
@@ -85,148 +102,281 @@ fun ArmTabScreen(
         .widthIn(max = 600.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-      // Main Arming Card
+      // GitHub Release Update Banner (shown only when a newer release is found)
+      if (showUpdateBanner && availableUpdate != null) {
+        Card(
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("update_available_banner"),
+          colors = CardDefaults.cardColors(containerColor = Color(0xFF0E291D)),
+          shape = RoundedCornerShape(16.dp),
+          border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberGreen.copy(alpha = 0.65f)))
+        ) {
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(Icons.Default.NewReleases, contentDescription = null, tint = CyberGreen, modifier = Modifier.size(20.dp))
+              Spacer(modifier = Modifier.width(8.dp))
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = stringResource(R.string.banner_update_title, availableUpdate.latestTag),
+                  color = CyberGreen,
+                  fontFamily = SpaceGroteskFontFamily,
+                  fontSize = 14.sp,
+                  fontWeight = FontWeight.Bold
+                )
+                Text(
+                  text = stringResource(R.string.banner_update_desc),
+                  color = TextPrimary,
+                  fontSize = 11.sp
+                )
+              }
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.End,
+              verticalAlignment = Alignment.CenterVertically
+            ) {
+              TextButton(
+                onClick = onDismissUpdate,
+                modifier = Modifier.testTag("btn_dismiss_update")
+              ) {
+                Text(stringResource(R.string.btn_dismiss), color = TextSecondary, fontSize = 12.sp)
+              }
+              Spacer(modifier = Modifier.width(6.dp))
+              Button(
+                onClick = onOpenUpdate,
+                colors = ButtonDefaults.buttonColors(containerColor = CyberGreen, contentColor = Color.Black),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.testTag("btn_open_update_banner")
+              ) {
+                Text(stringResource(R.string.btn_open_release), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+              }
+            }
+          }
+        }
+      }
+
+      // Main Arming Card with subtle tactical radial glow
       Card(
         modifier = Modifier
           .fillMaxWidth()
           .testTag("arm_status_card"),
         colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         border = CardDefaults.outlinedCardBorder().copy(
-          brush = androidx.compose.ui.graphics.SolidColor(CyberCyanPrimary.copy(alpha = 0.5f))
+          brush = SolidColor(CyberCyanPrimary.copy(alpha = 0.55f))
         )
       ) {
-        Column(
-          modifier = Modifier.padding(18.dp),
-          verticalArrangement = Arrangement.spacedBy(16.dp)
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .background(
+              Brush.radialGradient(
+                colors = listOf(CyberCyanPrimary.copy(alpha = 0.10f), Color.Transparent),
+                radius = 520f
+              )
+            )
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+          Column(
+            modifier = Modifier.padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
           ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-              Box(
-                modifier = Modifier
-                  .size(10.dp)
-                  .background(CyberGreen, CircleShape)
-              )
-              Spacer(modifier = Modifier.width(10.dp))
-              Text(
-                text = stringResource(R.string.status_shield_ready),
-                color = CyberGreen,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold
-              )
-            }
-
-            Box(
-              modifier = Modifier
-                .background(Color(0xFF003845), RoundedCornerShape(8.dp))
-                .border(1.dp, CyberCyanPrimary.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp, vertical = 4.dp)
-            ) {
-              Text(
-                text = when (config.activeUnlockType) {
-                  UnlockType.SYMBOL -> stringResource(R.string.tab_symbol)
-                  UnlockType.TAP_COUNT -> stringResource(R.string.tab_taps)
-                  UnlockType.QUADRANT_COMBO -> stringResource(R.string.tab_quadrants)
-                },
-                color = CyberCyanPrimary,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-              )
-            }
-          }
-
-          if (countdown != null) {
-            // Countdown in progress
             Row(
-              modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF33200D), RoundedCornerShape(12.dp))
-                .border(1.dp, CyberAmber, RoundedCornerShape(12.dp))
-                .padding(14.dp),
+              modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically
             ) {
               Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                  text = "$countdown",
-                  color = CyberAmber,
-                  fontSize = 28.sp,
-                  fontWeight = FontWeight.ExtraBold,
-                  fontFamily = FontFamily.Monospace
+                Box(
+                  modifier = Modifier
+                    .size(10.dp)
+                    .background(CyberGreen, CircleShape)
                 )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                  Text(
-                    text = stringResource(R.string.msg_engaging_lock),
-                    color = TextPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                  text = stringResource(R.string.status_shield_ready),
+                  color = CyberGreen,
+                  fontFamily = SpaceGroteskFontFamily,
+                  fontSize = 14.sp,
+                  fontWeight = FontWeight.Bold
+                )
+              }
+
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                  .background(Color(0xFF102A22), RoundedCornerShape(8.dp))
+                  .border(1.dp, CyberGreen.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                  .padding(horizontal = 8.dp, vertical = 4.dp)
+              ) {
+                Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = CyberGreen, modifier = Modifier.size(12.dp))
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                  text = stringResource(R.string.badge_vault_encrypted),
+                  color = CyberGreen,
+                  fontFamily = JetBrainsMonoFontFamily,
+                  fontSize = 10.sp,
+                  fontWeight = FontWeight.Bold
+                )
+              }
+            }
+
+            // Active Stealth Decoy & Motion Guard Status Pills
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+              Row(
+                modifier = Modifier
+                  .weight(1f)
+                  .background(CyberDarkSurfaceVariant, RoundedCornerShape(10.dp))
+                  .border(1.dp, CyberOutline, RoundedCornerShape(10.dp))
+                  .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = CyberCyanPrimary, modifier = Modifier.size(14.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                  text = config.decoyMode.localizedName(),
+                  color = TextPrimary,
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis
+                )
+              }
+
+              Row(
+                modifier = Modifier
+                  .weight(1f)
+                  .background(CyberDarkSurfaceVariant, RoundedCornerShape(10.dp))
+                  .border(
+                    1.dp,
+                    if (config.enableMotionDetection) CyberAmber.copy(alpha = 0.5f) else CyberOutline,
+                    RoundedCornerShape(10.dp)
                   )
+                  .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Icon(
+                  Icons.Default.Sensors,
+                  contentDescription = null,
+                  tint = if (config.enableMotionDetection) CyberAmber else TextSecondary,
+                  modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                  text = if (config.enableMotionDetection) {
+                    stringResource(R.string.label_motion_guard_on)
+                  } else {
+                    stringResource(R.string.label_motion_guard_off)
+                  },
+                  color = if (config.enableMotionDetection) CyberAmber else TextSecondary,
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis
+                )
+              }
+            }
+
+            if (countdown != null) {
+              // Countdown in progress
+              Row(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .background(Color(0xFF33200D), RoundedCornerShape(12.dp))
+                  .border(1.dp, CyberAmber, RoundedCornerShape(12.dp))
+                  .padding(14.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+              ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                   Text(
-                    text = stringResource(R.string.msg_turning_black),
-                    color = TextSecondary,
-                    fontSize = 11.sp
+                    text = "$countdown",
+                    color = CyberAmber,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = JetBrainsMonoFontFamily
+                  )
+                  Spacer(modifier = Modifier.width(12.dp))
+                  Column {
+                    Text(
+                      text = stringResource(R.string.msg_engaging_lock),
+                      color = TextPrimary,
+                      fontSize = 14.sp,
+                      fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                      text = stringResource(R.string.msg_turning_black),
+                      color = TextSecondary,
+                      fontSize = 11.sp
+                    )
+                  }
+                }
+
+                IconButton(
+                  onClick = onCancelCountdown,
+                  modifier = Modifier.testTag("cancel_countdown_button")
+                ) {
+                  Icon(
+                    Icons.Default.Cancel,
+                    contentDescription = stringResource(R.string.btn_cancel),
+                    tint = CyberAmber
                   )
                 }
               }
-
-              IconButton(
-                onClick = onCancelCountdown,
-                modifier = Modifier.testTag("cancel_countdown_button")
-              ) {
-                Icon(Icons.Default.Cancel, contentDescription = "Cancel", tint = CyberAmber)
-              }
-            }
-          } else {
-            // Arm Lock Action Button
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-              Button(
-                onClick = { onLockNow(false) },
-                modifier = Modifier
-                  .fillMaxWidth()
-                  .height(54.dp)
-                  .testTag("btn_lock_now"),
-                colors = ButtonDefaults.buttonColors(
-                  containerColor = CyberCyanPrimary,
-                  contentColor = Color.Black
-                ),
-                shape = RoundedCornerShape(14.dp)
-              ) {
-                Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                  text = stringResource(R.string.btn_arm_and_engage),
-                  fontWeight = FontWeight.ExtraBold,
-                  fontSize = 14.sp,
-                  letterSpacing = 1.sp
-                )
-              }
-
-              if (config.armDelaySeconds > 0) {
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically
+            } else {
+              // Arm Lock Action Button
+              Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                  onClick = { onLockNow(false) },
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+                    .testTag("btn_lock_now"),
+                  colors = ButtonDefaults.buttonColors(
+                    containerColor = CyberCyanPrimary,
+                    contentColor = Color.Black
+                  ),
+                  shape = RoundedCornerShape(14.dp)
                 ) {
+                  Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(20.dp))
+                  Spacer(modifier = Modifier.width(10.dp))
                   Text(
-                    text = stringResource(R.string.delay_configured, config.armDelaySeconds),
-                    color = TextSecondary,
-                    fontSize = 11.sp
+                    text = stringResource(R.string.btn_arm_and_engage),
+                    fontFamily = SpaceGroteskFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 14.sp,
+                    letterSpacing = 0.8.sp
                   )
-                  TextButton(
-                    onClick = { onLockNow(true) },
-                    modifier = Modifier.testTag("btn_lock_instant")
+                }
+
+                if (config.armDelaySeconds > 0) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                   ) {
                     Text(
-                      text = stringResource(R.string.btn_lock_immediate),
-                      color = CyberCyanPrimary,
-                      fontSize = 11.sp,
-                      fontWeight = FontWeight.Bold
+                      text = stringResource(R.string.delay_configured, config.armDelaySeconds),
+                      color = TextSecondary,
+                      fontSize = 11.sp
                     )
+                    TextButton(
+                      onClick = { onLockNow(true) },
+                      modifier = Modifier.testTag("btn_lock_instant")
+                    ) {
+                      Text(
+                        text = stringResource(R.string.btn_lock_immediate),
+                        color = CyberCyanPrimary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                      )
+                    }
                   }
                 }
               }
@@ -240,7 +390,7 @@ fun ArmTabScreen(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
         shape = RoundedCornerShape(18.dp),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
       ) {
         Column(
           modifier = Modifier.padding(18.dp),
@@ -249,6 +399,7 @@ fun ArmTabScreen(
           Text(
             text = stringResource(R.string.title_active_secret),
             color = TextPrimary,
+            fontFamily = SpaceGroteskFontFamily,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold
           )
@@ -311,7 +462,7 @@ fun ArmTabScreen(
                     color = CyberCyanPrimary,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace
+                    fontFamily = JetBrainsMonoFontFamily
                   )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -358,7 +509,7 @@ fun ArmTabScreen(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
         shape = RoundedCornerShape(18.dp),
-        border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
+        border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
       ) {
         Column(
           modifier = Modifier.padding(18.dp),
@@ -372,7 +523,13 @@ fun ArmTabScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
               Icon(Icons.Default.History, contentDescription = null, tint = CyberCyanPrimary, modifier = Modifier.size(18.dp))
               Spacer(modifier = Modifier.width(8.dp))
-              Text(stringResource(R.string.title_security_activity), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+              Text(
+                text = stringResource(R.string.title_security_activity),
+                color = TextPrimary,
+                fontFamily = SpaceGroteskFontFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold
+              )
             }
             TextButton(onClick = onViewLogs) {
               Text(stringResource(R.string.btn_view_all_logs), color = CyberCyanPrimary, fontSize = 11.sp)
@@ -386,25 +543,32 @@ fun ArmTabScreen(
               fontSize = 12.sp
             )
           } else {
-            recentLogs.take(2).forEach { event ->
+            recentLogs.take(3).forEach { event ->
+              val dotColor = when (event.eventType) {
+                EventType.FAILED_ATTEMPT, EventType.MOTION_TAMPER -> CyberRed
+                EventType.UNLOCKED_FAILSAFE_PIN -> CyberAmber
+                EventType.ARMED -> CyberCyanPrimary
+                else -> CyberGreen
+              }
               Row(
                 modifier = Modifier
                   .fillMaxWidth()
                   .background(CyberDarkSurfaceVariant, RoundedCornerShape(8.dp))
-                  .padding(8.dp),
+                  .padding(9.dp),
                 verticalAlignment = Alignment.CenterVertically
               ) {
                 Box(
                   modifier = Modifier
                     .size(8.dp)
-                    .background(CyberGreen, CircleShape)
+                    .background(dotColor, CircleShape)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                  text = event.details,
+                  text = event.localizedDetails(),
                   color = TextPrimary,
                   fontSize = 12.sp,
                   maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                   modifier = Modifier.weight(1f)
                 )
               }

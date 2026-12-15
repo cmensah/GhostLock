@@ -1,102 +1,275 @@
 <resources>
     <string name="app_name">GhostLock</string>
 
+    <!-- Discreet Launcher Aliases & Quick Settings Tile -->
+    <string name="alias_ghostlock">GhostLock</string>
+    <string name="alias_calculator">Calculadora</string>
+    <string name="alias_notes">Notas</string>
+    <string name="alias_clock">Reloj</string>
+    <string name="qs_tile_label">GhostLock</string>
+    <string name="qs_tile_subtitle">Modo Sigilo</string>
+
+    <!-- Splash Screen -->
+    <string name="splash_initializing">Inicializando bóveda cifrada…</string>
+
     <!-- Navigation -->
     <string name="nav_arm">Armar</string>
     <string name="nav_practice">Práctica</string>
     <string name="nav_settings">Ajustes y Seguridad</string>
 
     <!-- Top Bar Subtitles -->
-    <string name="subtitle_arm">Consola de armado furtivo</string>
-    <string name="subtitle_practice">Zona de pruebas interactiva</string>
-    <string name="subtitle_settings">Ajustes de emergencia y bloqueo</string>
+    <string name="subtitle_arm">Consola de armado sigiloso</string>
+    <string name="subtitle_practice">Zona de entrenamiento interactiva</string>
+    <string name="subtitle_settings">Bloqueo y ajustes de emergencia</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_step_format">Paso %1$d de %2$d</string>
+    <string name="onboarding_welcome_title">Privacidad sigilosa, cifrada en hardware</string>
+    <string name="onboarding_welcome_desc">GhostLock protege tu dispositivo con pantallas señuelo realistas, detección de movimiento y cifrado Android Keystore. Cero telemetría.</string>
+    <string name="onboarding_feature_vault">Bóveda AES-256-GCM y PIN con sal</string>
+    <string name="onboarding_feature_decoy">Señuelos OLED, Actualización y AOD</string>
+    <string name="onboarding_feature_sensor">Detección de movimiento por acelerómetro</string>
+    <string name="onboarding_gesture_title">Elige tu desbloqueo invisible</string>
+    <string name="onboarding_gesture_desc">Elige cómo desbloquear silenciosamente la pantalla sigilosa. Puedes cambiarlo en cualquier momento.</string>
+    <string name="onboarding_pin_title">Configura tu PIN personal de respaldo</string>
+    <string name="onboarding_pin_desc">Reemplaza el PIN por defecto (1234) por un código privado de 4 a 8 dígitos y elige tu esquina secreta (3s).</string>
+    <string name="onboarding_btn_next">Continuar</string>
+    <string name="onboarding_btn_back">Atrás</string>
+    <string name="onboarding_btn_finish">Finalizar</string>
+    <string name="error_default_pin_forbidden">Elige un PIN personal distinto de 1234.</string>
 
     <!-- Arm Tab -->
-    <string name="status_shield_ready">ESCUDO FURTIVO LISTO</string>
-    <string name="btn_arm_and_engage">ARMAR Y BLOQUEAR</string>
-    <string name="msg_engaging_lock">Activando bloqueo furtivo…</string>
-    <string name="msg_turning_black">Pantalla en negro total en curso</string>
-    <string name="delay_configured">%1$ds de retraso antes del bloqueo</string>
-    <string name="btn_lock_immediate">Bloquear de inmediato (0s)</string>
+    <string name="status_shield_ready">ESCUDO SIGILOSO LISTO</string>
+    <string name="badge_vault_encrypted">BÓVEDA AES-256</string>
+    <string name="btn_arm_and_engage">ARMAR Y ACTIVAR MODO SIGILO</string>
+    <string name="msg_engaging_lock">Activando modo sigilo…</string>
+    <string name="msg_turning_black">Activando pantalla señuelo</string>
+    <string name="delay_configured">Espera de %1$ds antes del bloqueo</string>
+    <string name="btn_lock_immediate">Bloquear ahora (0s)</string>
+    <string name="btn_cancel">Cancelar</string>
     <string name="title_active_secret">Secreto de desbloqueo activo</string>
     <string name="btn_redraw">Redibujar</string>
     <string name="btn_change">Cambiar</string>
     <string name="title_security_activity">Actividad de seguridad</string>
-    <string name="btn_view_all_logs">Ver historial</string>
-    <string name="msg_no_logs">Sin actividad ni intentos de intrusión registrados.</string>
+    <string name="btn_view_all_logs">Ver registros</string>
+    <string name="msg_no_logs">Aún no hay actividades o intentos registrados.</string>
+    <string name="label_active_decoy">Modo señuelo activo</string>
+    <string name="label_motion_guard_on">Sensor movimiento ACTIVO</string>
+    <string name="label_motion_guard_off">Sensor movimiento INACTIVO</string>
 
     <!-- Unlock Types -->
     <string name="unlock_symbol">Símbolo continuo</string>
-    <string name="unlock_symbol_desc">Dibujado en cualquier lugar de la pantalla oscura</string>
-    <string name="unlock_taps_format">%1$d Toques rítmicos</string>
-    <string name="unlock_taps_desc">Toque un ritmo consecutivo en pantalla</string>
-    <string name="unlock_quadrants_desc">4 cuadrantes táctiles invisibles</string>
+    <string name="unlock_symbol_desc">Dibujado en cualquier lugar de la pantalla</string>
+    <string name="unlock_taps_format">%1$d toques rítmicos</string>
+    <string name="unlock_taps_desc">Toca un ritmo consecutivo en la pantalla</string>
+    <string name="unlock_quadrants">Patrón de cuadrantes</string>
+    <string name="unlock_quadrants_desc">4 zonas táctiles invisibles</string>
+
+    <!-- Decoy Modes -->
+    <string name="title_decoy_mode">Modo de pantalla señuelo</string>
+    <string name="desc_decoy_mode">Elige qué ven los intrusos cuando GhostLock está armado</string>
+    <string name="decoy_pitch_black">Negro OLED puro</string>
+    <string name="decoy_pitch_black_desc">Pantalla #000000 sin luz de fondo</string>
+    <string name="decoy_system_update">Actualización del sistema</string>
+    <string name="decoy_system_update_desc">Simulación realista de actualización Android</string>
+    <string name="decoy_minimal_aod">Always-On Display</string>
+    <string name="decoy_minimal_aod_desc">Reloj OLED tenue con desplazamiento anti-marcado</string>
+    <string name="btn_preview_decoy">Vista previa del señuelo</string>
+    <string name="decoy_preview_hint">Toca dos veces para salir de la vista previa</string>
+
+    <!-- System Update & AOD Decoy Overlays -->
+    <string name="update_decoy_title">Instalando actualización del sistema…</string>
+    <string name="update_decoy_subtitle">No apagues tu dispositivo. Esto puede tardar varios minutos.</string>
+    <string name="update_decoy_step">Optimizando paquetes de seguridad (%1$d%%)</string>
+    <string name="aod_battery_format">%1$d%%</string>
 
     <!-- Practice Tab -->
-    <string name="title_practice_sandbox">Zona de pruebas interactiva</string>
-    <string name="desc_practice_sandbox">Pruebe sus gestos y toques secretos sin riesgo de bloquearse</string>
+    <string name="title_practice_sandbox">Zona de práctica interactiva</string>
+    <string name="desc_practice_sandbox">Prueba tus gestos secretos y señuelos sin bloquear tu teléfono</string>
     <string name="tab_symbol">Símbolo</string>
     <string name="tab_taps">Toques</string>
     <string name="tab_quadrants">Cuadrantes</string>
     <string name="title_live_test">Pantalla de prueba en vivo</string>
     <string name="btn_edit_code">Editar código</string>
-    <string name="hint_draw_symbol">Dibuje su símbolo secreto en el panel</string>
-    <string name="hint_tap_rhythm">Toque %1$d veces rítmicamente en cualquier lugar</string>
-    <string name="hint_tap_quadrants">Toque las zonas en orden: %1$s</string>
-    <string name="btn_clear_pad">Borrar</string>
-    <string name="btn_test_battery_flash">Probar animación 🪫 batería agotada</string>
+    <string name="hint_draw_symbol">Dibuja tu símbolo secreto en el panel</string>
+    <string name="hint_tap_rhythm">Toca %1$d veces con ritmo en cualquier zona</string>
+    <string name="hint_tap_quadrants">Toca las zonas en orden: %1$s</string>
+    <string name="btn_clear_pad">Limpiar</string>
+    <string name="btn_test_battery_flash">Probar flash 0%</string>
+    <string name="feedback_sandbox_ready">Entorno activo. Prueba tu %1$s abajo.</string>
+    <string name="feedback_symbol_match">¡Símbolo confirmado! (%1$d%%)</string>
+    <string name="feedback_symbol_mismatch">Símbolo no coincide (%1$d%%). Inténtalo de nuevo.</string>
+    <string name="feedback_tap_match">¡Secuencia de toques correcta! (%1$d/%2$d)</string>
+    <string name="feedback_tap_too_many">Demasiados toques (%1$d). Objetivo: %2$d.</string>
+    <string name="feedback_tap_progress">Toques registrados: %1$d / %2$d</string>
+    <string name="feedback_quadrant_match">Patrón de cuadrantes correcto: %1$s</string>
+    <string name="feedback_quadrant_progress">Cuadrante %1$d/%2$d: Q%3$d registrado</string>
+    <string name="feedback_quadrant_mismatch">Secuencia incorrecta. Reiniciando.</string>
 
     <!-- Settings Tab -->
-    <string name="title_emergency_failsafe">Seguridad de emergencia y anulación</string>
-    <string name="desc_emergency_failsafe">Recupere el acceso si olvida su patrón o gesto secreto</string>
-    <string name="hint_emergency_corner">Mantenga presionada la esquina secreta durante 3 segundos en la pantalla oscura para abrir el teclado PIN maestro.</string>
+    <string name="title_emergency_failsafe">Emergencia y Recuperación</string>
+    <string name="desc_emergency_failsafe">Recupera el acceso si olvidas tu gesto o patrón secreto</string>
+    <string name="hint_emergency_corner">Mantén pulsada la esquina secreta 3 segundos en la pantalla oscura para abrir el teclado PIN.</string>
     <string name="label_secret_corner">Esquina secreta de emergencia:</string>
     <string name="label_master_pin">PIN maestro de respaldo</string>
-    <string name="master_pin_format">Configurado: •••• (%1$d dígitos)</string>
+    <string name="master_pin_format">Cifrado (%1$d dígitos • PBKDF2)</string>
     <string name="btn_change_pin">Cambiar PIN</string>
+    <string name="corner_tl">SI</string>
+    <string name="corner_tr">SD</string>
+    <string name="corner_bl">II</string>
+    <string name="corner_br">ID</string>
+
+    <!-- Motion Detection -->
+    <string name="title_motion_sensor">Defensa por acelerómetro</string>
+    <string name="toggle_motion_sensor">Detectar movimiento y levantamiento</string>
+    <string name="toggle_motion_sensor_desc">Registra alertas y muestra señuelo si se mueve el dispositivo bloqueado</string>
+    <string name="label_motion_sensitivity">Sensibilidad del sensor</string>
+    <string name="sensitivity_low">Baja</string>
+    <string name="sensitivity_medium">Media</string>
+    <string name="sensitivity_high">Alta</string>
+
+    <!-- Discreet Icon -->
+    <string name="title_discreet_icon">Icono discreto del lanzador</string>
+    <string name="desc_discreet_icon">Camufla el nombre y el icono de GhostLock en tu lanzador</string>
+    <string name="hint_discreet_icon">El lanzador de Android puede tardar unos segundos en actualizar el icono.</string>
+    <string name="msg_icon_applied">Icono del lanzador cambiado a %1$s</string>
 
     <!-- Lockdown Toggles -->
-    <string name="title_hardware_lockdown">Furtividad y bloqueo de botones</string>
-    <string name="toggle_dead_battery">Falsa batería agotada ante intrusión (🪫)</string>
-    <string name="toggle_dead_battery_desc">Muestra batería al 0% ante errores o toques de botones, luego se apaga</string>
-    <string name="toggle_lock_task">Fijar aplicación (Bloquear Inicio y Recientes)</string>
-    <string name="toggle_lock_task_desc">Usa la fijación de pantalla de Android para deshabilitar Inicio y Recientes</string>
-    <string name="toggle_anti_home">Reclamación instantánea anti-botón Inicio</string>
-    <string name="toggle_anti_home_desc">Intercepta el retorno al inicio y restablece la pantalla oscura al instante</string>
-    <string name="toggle_fake_shutdown">Falso apagado por batería baja</string>
-    <string name="toggle_fake_shutdown_desc">Muestra animación simulada de apagado antes del oscurecimiento</string>
+    <string name="title_hardware_lockdown">Sigilo y bloqueo de botones físicos</string>
+    <string name="toggle_dead_battery">Falsa batería vacía ante intrusión</string>
+    <string name="toggle_dead_battery_desc">Muestra 0% de batería al pulsar botones, mover o fallar códigos</string>
+    <string name="toggle_lock_task">Modo Fijado (Bloquea Inicio y Recientes)</string>
+    <string name="toggle_lock_task_desc">Usa fijación de pantalla de Android para congelar la navegación</string>
+    <string name="toggle_anti_home">Recaptura instantánea Anti-Inicio</string>
+    <string name="toggle_anti_home_desc">Restaura al instante la pantalla sigilosa si se toca Inicio</string>
+    <string name="toggle_fake_shutdown">Apagado falso por batería baja</string>
+    <string name="toggle_fake_shutdown_desc">Simula el apagado de Android antes de activar el señuelo</string>
     <string name="toggle_dim_brightness">Brillo OLED al 0%</string>
-    <string name="toggle_dim_brightness_desc">Reduce la retroiluminación al mínimo para simular apagado real</string>
-    <string name="toggle_haptic">Vibración sutil al desbloquear</string>
-    <string name="toggle_haptic_desc">Confirmación háptica discreta sin emitir luz</string>
+    <string name="toggle_dim_brightness_desc">Reduce la retroiluminación al mínimo absoluto</string>
+    <string name="toggle_haptic">Vibración háptica al desbloquear</string>
+    <string name="toggle_haptic_desc">Confirmación sutil sin emitir luz en pantalla</string>
     <string name="label_arming_delay">Retraso de armado</string>
-    <string name="desc_arming_delay">Cuenta regresiva antes de oscurecer la pantalla</string>
+    <string name="desc_arming_delay">Cuenta atrás antes del bloqueo</string>
     <string name="delay_instant">Instantáneo</string>
+
+    <!-- Audit Card -->
+    <string name="title_audit_trail">Registro de auditoría</string>
+    <string name="desc_audit_trail">Ver historial cifrado de bloqueos e intentos</string>
+    <string name="btn_view_logs">Ver registros</string>
 
     <!-- Language Selector -->
     <string name="title_language">Idioma de la aplicación</string>
-    <string name="desc_language">Cambie el idioma o siga el del sistema</string>
+    <string name="desc_language">Cambiar idioma o seguir el sistema</string>
     <string name="lang_system_default">Predeterminado del sistema</string>
+    <string name="lang_follow_android">Seguir ajustes de Android</string>
     <string name="btn_select_language">Cambiar idioma</string>
 
+    <!-- GitHub Release Updates -->
+    <string name="title_github_updates">Actualizaciones de GitHub Releases</string>
+    <string name="desc_github_updates">Consulta de solo lectura a GitHub Releases. Cero telemetría.</string>
+    <string name="toggle_auto_update">Notificar nuevas versiones</string>
+    <string name="toggle_auto_update_desc">Comprueba el último tag de GitHub y abre la release al tocar</string>
+    <string name="label_github_repo">Repositorio GitHub (usuario/repo)</string>
+    <string name="placeholder_github_repo">ej. usuario/GhostLock</string>
+    <string name="btn_check_updates">Comprobar</string>
+    <string name="btn_save_repo">Guardar</string>
+    <string name="btn_open_release">Abrir release</string>
+    <string name="btn_dismiss">Descartar</string>
+    <string name="banner_update_title">Actualización disponible: %1$s</string>
+    <string name="banner_update_desc">Hay una nueva versión de GhostLock en GitHub. Toca para abrir.</string>
+    <string name="update_status_checking">Consultando GitHub Releases…</string>
+    <string name="update_status_up_to_date">Tienes la última versión (%1$s).</string>
+    <string name="update_status_available">¡Nueva versión %1$s disponible en GitHub!</string>
+    <string name="update_status_not_configured">Introduce tu repo de GitHub (usuario/repo) arriba.</string>
+    <string name="update_status_error">No se pudo consultar GitHub. Revisa el repo o la conexión.</string>
+    <string name="notif_channel_updates_name">Actualizaciones de GhostLock</string>
+    <string name="notif_channel_updates_desc">Avisa cuando se publica una nueva release en GitHub</string>
+    <string name="notif_update_title">GhostLock %1$s disponible</string>
+    <string name="notif_update_body">Toca para abrir la nueva release en GitHub.</string>
+
     <!-- About & Open Source -->
-    <string name="title_about_app">GhostLock v1.0.0</string>
-    <string name="subtitle_about_app">Seguridad furtiva de código abierto</string>
-    <string name="desc_about_app">GhostLock es una herramienta de seguridad anti-intrusión de código abierto. Cero permisos de red, cero telemetría y cero seguimiento. Todo se almacena cifrado en el dispositivo.</string>
-    <string name="label_cicd_pipeline">Tubería de lanzamiento CI/CD</string>
-    <string name="desc_cicd_pipeline">Compilaciones APK automatizadas con cada push en GitHub</string>
+    <string name="title_about_app">GhostLock v%1$s</string>
+    <string name="subtitle_about_app">Seguridad sigilosa Open Source</string>
+    <string name="desc_about_app">GhostLock es una herramienta open-source antimanipulación. Cero telemetría y cero rastreo. Los secretos y registros se cifran en el dispositivo mediante Android Keystore.</string>
+    <string name="label_cicd_pipeline">Pipeline de Release CI/CD</string>
+    <string name="desc_cicd_pipeline">Compilaciones APK firmadas automáticas en GitHub</string>
     <string name="btn_view_license">Licencia</string>
     <string name="btn_close">Cerrar</string>
 
     <!-- Deceptive Overlays -->
-    <string name="battery_depleted_header">Batería 0%</string>
-    <string name="battery_connect_charger">Conecte el cargador para encender</string>
+    <string name="battery_depleted_header">0% Batería</string>
+    <string name="battery_connect_charger">Conecta el cargador para encender</string>
     <string name="shutdown_title">Apagar</string>
     <string name="shutdown_subtitle">Apagando…</string>
-    <string name="shutdown_battery_warning">Batería críticamente baja (0%)</string>
+    <string name="shutdown_battery_warning">Batería críticamente baja (1%)</string>
 
     <!-- Emergency Keypad Dialog -->
     <string name="emergency_keypad_title">ANULACIÓN DE EMERGENCIA</string>
-    <string name="emergency_keypad_desc">Ingrese el PIN maestro de respaldo para desactivar el modo furtivo</string>
-    <string name="error_incorrect_pin">PIN incorrecto. Inténtelo de nuevo.</string>
+    <string name="emergency_keypad_desc">Introduce el PIN maestro para desactivar el modo sigilo</string>
+    <string name="error_incorrect_pin">PIN incorrecto. El modo sigilo sigue activo.</string>
+    <string name="error_pin_lockout">Demasiados fallos. Espera %1$ds antes de reintentar.</string>
+    <string name="btn_cancel_upper">CANCELAR</string>
+    <string name="cd_backspace">Borrar</string>
+
+    <!-- PIN Config Dialog -->
+    <string name="dialog_pin_title">Configurar PIN maestro</string>
+    <string name="dialog_pin_desc">Introduce un PIN de emergencia de 4 a 8 dígitos para recuperar el acceso si olvidas tu gesto.</string>
+    <string name="label_new_pin">Nuevo PIN (4–8 dígitos)</string>
+    <string name="label_confirm_pin">Confirmar PIN</string>
+    <string name="error_pin_too_short">El PIN debe tener al menos 4 dígitos.</string>
+    <string name="error_pin_mismatch">Los códigos PIN no coinciden.</string>
+    <string name="btn_update_pin">Actualizar PIN maestro</string>
+
+    <!-- Symbol Trainer Dialog -->
+    <string name="dialog_symbol_title">Grabar símbolo secreto</string>
+    <string name="dialog_symbol_desc">Dibuja tu forma secreta en un solo trazo continuo dentro de la cuadrícula.</string>
+    <string name="dialog_symbol_hint">Toca y dibuja aquí\n(ej. Z, α, triángulo, círculo)</string>
+    <string name="btn_clear">Limpiar</string>
+    <string name="btn_save_symbol">Guardar símbolo</string>
+
+    <!-- Tap Trainer Dialog -->
+    <string name="dialog_tap_title">Configurar secuencia de toques</string>
+    <string name="dialog_tap_desc">Selecciona el número exacto de toques rítmicos consecutivos para desbloquear.</string>
+    <string name="label_taps_upper">%1$d TOQUES</string>
+    <string name="label_secret_tap_count">Número secreto de toques</string>
+    <string name="label_practice_cadence">Practica el ritmo:</string>
+    <string name="msg_tap_unlocked">¡Desbloqueo activado! (%1$d toques)</string>
+    <string name="hint_tap_practice">Toca con ritmo para practicar</string>
+    <string name="btn_save_tap_code">Guardar %1$d toques</string>
+
+    <!-- Quadrant Trainer Dialog -->
+    <string name="dialog_quadrant_title">Grabar patrón de cuadrantes</string>
+    <string name="dialog_quadrant_desc">Toca los cuatro cuadrantes en tu orden secreto (2 a 8 pasos).</string>
+    <string name="hint_quadrant_start">Toca los cuadrantes abajo para comenzar</string>
+    <string name="quadrant_q1">Q1\nSup-Izq</string>
+    <string name="quadrant_q2">Q2\nSup-Der</string>
+    <string name="quadrant_q3">Q3\nInf-Izq</string>
+    <string name="quadrant_q4">Q4\nInf-Der</string>
+    <string name="btn_save_pattern">Guardar patrón</string>
+
+    <!-- Security Logs Dialog & Event Localization -->
+    <string name="dialog_logs_desc">Registro cifrado cronológico de bloqueos, desbloqueos y alertas.</string>
+    <string name="msg_logs_empty">Aún no hay eventos registrados.</string>
+    <string name="btn_clear_history">Borrar historial</string>
+    <string name="event_title_armed">Dispositivo armado</string>
+    <string name="event_title_disarmed">Dispositivo desarmado</string>
+    <string name="event_title_unlocked_symbol">Desbloqueado por símbolo</string>
+    <string name="event_title_unlocked_taps">Desbloqueado por toques</string>
+    <string name="event_title_unlocked_quadrants">Desbloqueado por cuadrantes</string>
+    <string name="event_title_unlocked_pin">Desbloqueado por PIN</string>
+    <string name="event_title_failed">Intento fallido / Intrusión</string>
+    <string name="event_title_motion">Alerta de movimiento</string>
+    <string name="event_detail_armed_user">GhostLock armado por el usuario</string>
+    <string name="event_detail_armed_tile">Armado desde Ajustes Rápidos</string>
+    <string name="event_detail_disarmed">GhostLock desarmado</string>
+    <string name="event_detail_unlocked_symbol">Símbolo reconocido (%1$s%%)</string>
+    <string name="event_detail_unlocked_taps">Secuencia de %1$s toques completada</string>
+    <string name="event_detail_unlocked_quadrants">Patrón de cuadrantes verificado</string>
+    <string name="event_detail_unlocked_pin">Desbloqueado mediante PIN de emergencia</string>
+    <string name="event_detail_failed_symbol">Símbolo incorrecto (%1$s%%)</string>
+    <string name="event_detail_failed_taps">Secuencia de toques excedida</string>
+    <string name="event_detail_failed_quadrants">Secuencia de cuadrantes incorrecta</string>
+    <string name="event_detail_failed_pin">Intento fallido de PIN (#%1$s)</string>
+    <string name="event_detail_failed_button">Botón físico (%1$s) pulsado bloqueado</string>
+    <string name="event_detail_motion_pickup">Movimiento detectado (%1$s m/s²)</string>
 </resources>

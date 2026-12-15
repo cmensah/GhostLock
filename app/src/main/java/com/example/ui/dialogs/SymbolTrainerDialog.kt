@@ -37,22 +37,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.R
 import com.example.data.model.PointF
 import com.example.ui.theme.CyberCyanPrimary
 import com.example.ui.theme.CyberDarkSurface
 import com.example.ui.theme.CyberDarkSurfaceVariant
 import com.example.ui.theme.CyberOutline
+import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 
@@ -75,7 +79,7 @@ fun SymbolTrainerDialog(
         .testTag("symbol_trainer_dialog"),
       colors = CardDefaults.cardColors(containerColor = CyberDarkSurface),
       shape = RoundedCornerShape(20.dp),
-      border = CardDefaults.outlinedCardBorder().copy(brush = androidx.compose.ui.graphics.SolidColor(CyberOutline))
+      border = CardDefaults.outlinedCardBorder().copy(brush = SolidColor(CyberOutline))
     ) {
       Column(
         modifier = Modifier.padding(20.dp),
@@ -87,21 +91,23 @@ fun SymbolTrainerDialog(
           verticalAlignment = Alignment.CenterVertically
         ) {
           Text(
-            text = "Record Secret Symbol",
+            text = stringResource(R.string.dialog_symbol_title),
             color = TextPrimary,
+            fontFamily = SpaceGroteskFontFamily,
             fontSize = 18.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f)
           )
           IconButton(
             onClick = onDismiss,
             modifier = Modifier.testTag("close_symbol_trainer")
           ) {
-            Icon(Icons.Default.Close, contentDescription = "Close", tint = TextSecondary)
+            Icon(Icons.Default.Close, contentDescription = stringResource(R.string.btn_close), tint = TextSecondary)
           }
         }
 
         Text(
-          text = "Draw your secret shape in a single continuous stroke inside the grid below.",
+          text = stringResource(R.string.dialog_symbol_desc),
           color = TextSecondary,
           fontSize = 13.sp,
           textAlign = TextAlign.Start,
@@ -110,7 +116,6 @@ fun SymbolTrainerDialog(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Drawing Canvas
         Box(
           modifier = Modifier
             .size(260.dp)
@@ -132,13 +137,10 @@ fun SymbolTrainerDialog(
                     change.consume()
                     drawnPoints.add(PointF(change.position.x, change.position.y))
                   },
-                  onDragEnd = {
-                    // Stroke completed
-                  }
+                  onDragEnd = {}
                 )
               }
           ) {
-            // Background subtle grid
             val step = size.width / 4f
             for (i in 1..3) {
               drawLine(
@@ -176,8 +178,8 @@ fun SymbolTrainerDialog(
 
           if (!hasDrawn) {
             Text(
-              text = "Touch & draw here\n(e.g., Z, \u03b1, triangle, circle)",
-              color = TextSecondary.copy(alpha = 0.6f),
+              text = stringResource(R.string.dialog_symbol_hint),
+              color = TextSecondary.copy(alpha = 0.65f),
               fontSize = 13.sp,
               textAlign = TextAlign.Center,
               modifier = Modifier.align(Alignment.Center)
@@ -198,12 +200,13 @@ fun SymbolTrainerDialog(
             },
             modifier = Modifier
               .weight(1f)
+              .height(48.dp)
               .testTag("reset_symbol_button"),
             colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary)
           ) {
-            Icon(Icons.Default.Refresh, contentDescription = "Clear", modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.btn_clear), modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.size(6.dp))
-            Text("Clear")
+            Text(stringResource(R.string.btn_clear))
           }
 
           Button(
@@ -215,15 +218,16 @@ fun SymbolTrainerDialog(
             enabled = drawnPoints.size >= 4,
             modifier = Modifier
               .weight(1.5f)
+              .height(48.dp)
               .testTag("save_symbol_button"),
             colors = ButtonDefaults.buttonColors(
               containerColor = CyberCyanPrimary,
               contentColor = Color.Black
             )
           ) {
-            Icon(Icons.Default.Check, contentDescription = "Save", modifier = Modifier.size(18.dp))
+            Icon(Icons.Default.Check, contentDescription = stringResource(R.string.btn_save_symbol), modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.size(6.dp))
-            Text("Save Symbol")
+            Text(stringResource(R.string.btn_save_symbol))
           }
         }
       }

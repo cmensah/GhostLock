@@ -137,7 +137,7 @@ fun LanguageSelectorDialog(
                     fontWeight = FontWeight.SemiBold
                   )
                   Text(
-                    text = lang.englishName,
+                    text = if (lang.tag.isEmpty()) stringResource(R.string.lang_follow_android) else lang.englishName,
                     color = TextSecondary,
                     fontSize = 11.sp
                   )

@@ -1,6 +1,7 @@
 package com.example
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -11,10 +12,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -22,15 +26,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.LockState
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.FakeShutdownOverlay
+import com.example.ui.screens.LiquidSplashScreen
 import com.example.ui.screens.LockScreenOverlay
+import com.example.ui.screens.OnboardingScreen
 import com.example.ui.theme.GhostLockTheme
 import com.example.ui.viewmodel.LockViewModel
-
-import android.content.res.Configuration
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -39,6 +39,10 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
+
+    if (intent?.getBooleanExtra(EXTRA_QUICK_ARM, false) == true) {
+      viewModel.handleQuickTileArm()
+    }
 
     setContent {
       val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -84,32 +88,55 @@ class MainActivity : ComponentActivity() {
           }
 
           Surface(modifier = Modifier.fillMaxSize()) {
-          when (uiState.lockState) {
-            LockState.DASHBOARD -> {
-              DashboardScreen(
-                uiState = uiState,
-                viewModel = viewModel
-              )
-            }
-            LockState.FAKING_SHUTDOWN -> {
-              BackHandler {
-                // Back button is disabled during stealth shutdown
+            when (uiState.lockState) {
+              LockState.DASHBOARD -> {
+                when {
+                  uiState.showSplash -> {
+                    LiquidSplashScreen(
+                      onFinished = { viewModel.onSplashFinished() }
+                    )
+                  }
+                  !uiState.config.onboardingCompleted -> {
+                    OnboardingScreen(
+                      uiState = uiState,
+                      viewModel = viewModel
+                    )
+                  }
+                  else -> {
+                    DashboardScreen(
+                      uiState = uiState,
+                      viewModel = viewModel
+                    )
+                  }
+                }
               }
-              FakeShutdownOverlay()
-            }
-            LockState.LOCKED -> {
-              BackHandler {
-                // Back button is swallowed during lock mode
+              LockState.FAKING_SHUTDOWN -> {
+                BackHandler {
+                  // Back button is disabled during stealth shutdown
+                }
+                FakeShutdownOverlay()
               }
-              LockScreenOverlay(
-                uiState = uiState,
-                viewModel = viewModel
-              )
+              LockState.LOCKED -> {
+                BackHandler {
+                  // Back button is swallowed during lock mode
+                }
+                LockScreenOverlay(
+                  uiState = uiState,
+                  viewModel = viewModel
+                )
+              }
             }
-          }
           }
         }
       }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    if (intent.getBooleanExtra(EXTRA_QUICK_ARM, false)) {
+      viewModel.handleQuickTileArm()
     }
   }
 
@@ -136,7 +163,7 @@ class MainActivity : ComponentActivity() {
         window.attributes = layoutParams
       }
 
-      // Workaround: Enter Lock Task Mode (Screen Pinning) to disable Home & Recents
+      // Enter Lock Task Mode (Screen Pinning) to disable Home & Recents
       if (enableLockTask) {
         runCatching {
           startLockTask()
@@ -158,10 +185,6 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-  /**
-   * Called by Android when the user attempts to leave the app via Home button or gesture.
-   * Workaround: Instantly brings the stealth lock screen back to the front!
-   */
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
     val isLocked = viewModel.uiState.value.lockState != LockState.DASHBOARD
@@ -171,10 +194,6 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-  /**
-   * If window focus is lost while in stealth lock mode (e.g., Home pressed or quick-settings pulled),
-   * instantly reclaim foreground focus so the device never shows the home screen.
-   */
   override fun onWindowFocusChanged(hasFocus: Boolean) {
     super.onWindowFocusChanged(hasFocus)
     val isLocked = viewModel.uiState.value.lockState != LockState.DASHBOARD
@@ -191,10 +210,6 @@ class MainActivity : ComponentActivity() {
     startActivity(intent)
   }
 
-  /**
-   * Intercept and suppress physical buttons (Volume Up, Volume Down, Volume Mute, Back)
-   * while stealth lock is engaged so the phone does not display system volume sliders.
-   */
   override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
     val isLocked = viewModel.uiState.value.lockState != LockState.DASHBOARD
     if (isLocked) {
@@ -233,5 +248,9 @@ class MainActivity : ComponentActivity() {
       }
     }
     return super.onKeyUp(keyCode, event)
+  }
+
+  companion object {
+    const val EXTRA_QUICK_ARM = "com.example.EXTRA_QUICK_ARM"
   }
 }
