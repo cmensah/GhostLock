@@ -6,7 +6,7 @@ GhostLock is an open-source, privacy-first Android app that helps disguise an ac
 
 - **Official project page:** [mensahclaude.com/projets/ghostlock](https://mensahclaude.com/projets/ghostlock)
 - **Website:** [mensahclaude.com](https://mensahclaude.com) · [English version](https://mensahclaude.com/en)
-- **Source code:** [github.com/cmensah/GhostLock](https://github.com/cmensah/GhostLock)
+- **Source code:** [github.com/claude-mensah/GhostLock](https://github.com/claude-mensah/GhostLock)
 - **License:** [Apache License 2.0](LICENSE)
 
 ## Problem
@@ -64,12 +64,12 @@ Please report security issues responsibly through the repository's security poli
 
 ### Download a release
 
-Download the latest APK from the [GitHub Releases page](https://github.com/cmensah/GhostLock/releases), then install it on your Android device. You may need to allow installation from your browser or file manager, depending on your Android version.
+Download the latest APK from the [GitHub Releases page](https://github.com/claude-mensah/GhostLock/releases), then install it on your Android device. You may need to allow installation from your browser or file manager, depending on your Android version.
 
 ### Build from source
 
 ```bash
-git clone https://github.com/cmensah/GhostLock.git
+git clone https://github.com/claude-mensah/GhostLock.git
 cd GhostLock
 ./gradlew assembleDebug
 ```
